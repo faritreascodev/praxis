@@ -31,6 +31,7 @@ export type Entry = RecordBase & {
   cents: number;
 };
 export type Data = {
+  connections: import("./network").Relation[];
   notes: Note[];
   events: Block[];
   journal: Entry[];
