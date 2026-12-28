@@ -43,5 +43,3 @@ export async function connect(url = process.env.DATABASE_URL, path = ".data") {
   };
 }
 export type DB = Awaited<ReturnType<typeof connect>>;
-
-

@@ -248,6 +248,22 @@ test("persistencia, planificación, aislamiento y cierre", async () => {
       .send(planned)
       .expect(404);
     assert.equal((await bob.get(base + "workspace")).body.tasks.length, 0);
+    const layout = base + "graph/positions";
+    const pos = { id: first, x: 13.5, y: -12 };
+    await alice.put(layout).set(origin).send([pos]).expect(204);
+    await bob.put(layout).set(origin).send([pos]).expect(404);
+    await alice.put(layout).set(origin).send([pos, pos]).expect(400);
+    await alice
+      .put(layout)
+      .set(origin)
+      .send([
+        { ...pos, x: 16 },
+        { ...pos, id: crypto.randomUUID() },
+      ])
+      .expect(404);
+    assert.deepEqual((await alice.get(layout)).body, [pos]);
+    assert.deepEqual((await bob.get(layout)).body, []);
+
     const url = base + "notes/" + second;
     const history = url + "/versions";
     const list = (await alice.get(history).expect(200)).body.items;

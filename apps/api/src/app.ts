@@ -1,3 +1,4 @@
+import { layout } from "./layout.ts";
 import { notes } from "./notes.ts";
 import { search } from "./search.ts";
 import { connections } from "./connections.ts";
@@ -38,7 +39,7 @@ export function app(db: DB) {
   });
   api.use("/api/v1", auth(db));
   api.get("/api/v1/search", search(db));
-  api.use("/api/v1", connections(db), notes(db), modules(db));
+  api.use("/api/v1", layout(db), connections(db), notes(db), modules(db));
   const { query } = db;
   api.get("/api/v1/workspace", async (_, res) => {
     const params = [res.locals.space];
