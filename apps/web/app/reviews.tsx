@@ -38,7 +38,7 @@ export function Reviews({
     ],
     ["Evidencias", String(now.evidence), String(before.evidence)],
     ["Hábitos marcados", String(now.habits), String(before.habits)],
-    ["Resultado contable", money(now.money), money(before.money)],
+    ["Ingresos menos gastos", money(now.money), money(before.money)],
   ];
   const write = () =>
     form(

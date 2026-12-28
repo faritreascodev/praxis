@@ -27,13 +27,17 @@ const kinds: Record<string, string> = {
   time_entries: "Tiempo",
   habits: "Hábito",
   reviews: "Revisión",
+  accounts: "Cuenta",
+  categories: "Categoría",
+  plans: "Recurrente",
+  movements: "Movimiento",
 };
 export function Settings({
   data,
   refresh,
 }: {
   data: Data;
-  refresh: () => Promise<void>;
+  refresh: () => Promise<unknown>;
 }) {
   const connection = useConnection();
   const [trash, fill] = useState<Removed[] | null>(null),

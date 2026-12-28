@@ -2,21 +2,23 @@ import { useState } from "react";
 import {
   CalendarDays,
   CalendarRange,
+  Landmark,
   SquareCheckBig,
   Target,
 } from "lucide-react";
 import type { Data } from "./model";
 import { today } from "./model";
-import { eventsOn, range, show } from "./dates";
+import { addDays, eventsOn, range, show } from "./dates";
 import { isLate, openTasks } from "./metrics";
-import type { Point } from "./network";
+import { flows, pendingDates } from "./finance";
+import { money } from "./ledger";
 
 export function Upcoming({
   data,
   visit,
 }: {
   data: Data;
-  visit: (p: Pick<Point, "id" | "kind">) => void;
+  visit: (p: { id: string; kind: string }) => void;
 }) {
   const [span, extend] = useState(14);
   const now = today();
@@ -38,6 +40,11 @@ export function Upcoming({
       </small>
     </button>
   );
+  const end = addDays(now, span - 1);
+  const series = data.plans.map((plan) => ({
+    plan,
+    dates: pendingDates(plan, end),
+  }));
   const days = range(now, span)
     .map((day) => ({
       day,
@@ -45,9 +52,15 @@ export function Upcoming({
       planned: openTasks(data).filter((t) => t.day === day && !isLate(t, now)),
       due: openTasks(data).filter((t) => t.due === day && t.day !== day),
       goals: data.goals.filter((g) => g.state === "active" && g.due === day),
+      money: series.filter((s) => s.dates.includes(day)).map((s) => s.plan),
     }))
     .filter(
-      (d) => d.events.length + d.planned.length + d.due.length + d.goals.length,
+      (d) =>
+        d.events.length +
+        d.planned.length +
+        d.due.length +
+        d.goals.length +
+        d.money.length,
     );
   return (
     <div className="agenda">
@@ -89,6 +102,21 @@ export function Upcoming({
             task(t, t.due === d.day ? "Planificada y vence" : "Planificada"),
           )}
           {d.due.map((t) => task(t, "Fecha límite"))}
+          {d.money.map((p) => (
+            <button
+              className="stack"
+              key={"m" + p.id}
+              onClick={() => visit({ id: p.id, kind: "plans" })}
+            >
+              <span className="line">
+                <Landmark />
+                {p.title}
+              </span>
+              <small>
+                {flows[p.kind]} · {money(p.cents)}
+              </small>
+            </button>
+          ))}
           {d.goals.map((g) => (
             <button
               className="stack"

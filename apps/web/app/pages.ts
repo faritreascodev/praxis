@@ -93,8 +93,8 @@ export const pages: PageInfo[] = [
   },
   { id: "focus", name: "Enfoque", Icon: Timer, key: "f", group: "Medir" },
   {
-    id: "journal",
-    name: "Contabilidad",
+    id: "money",
+    name: "Dinero",
     Icon: Landmark,
     key: "6",
     group: "Medir",

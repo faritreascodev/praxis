@@ -21,6 +21,8 @@ import {
   timeBetween,
 } from "./metrics";
 import { Meter } from "./goals";
+import { flowOf, forecast, inMonth } from "./finance";
+import { money } from "./ledger";
 import { DayToggle, type ToggleHabit } from "./habits";
 
 const widgets = {
@@ -32,6 +34,7 @@ const widgets = {
   courses: "En aprendizaje",
   projects: "Proyectos que requieren atención",
   time: "Tiempo de la semana",
+  money: "Dinero",
 };
 type Widget = keyof typeof widgets;
 export function Home({
@@ -86,6 +89,8 @@ export function Home({
   const year = now.slice(0, 4);
   const length = daysBetween(year + "-01-01", year + "-12-31") + 1;
   const passed = daysBetween(year + "-01-01", now) + 1;
+  const cash = forecast(data, now),
+    flow = flowOf(inMonth(data.movements, now.slice(0, 7)));
   const item = (id: string, kind: string, title: string, text: ReactNode) => (
     <button
       className="stack"
@@ -205,6 +210,17 @@ export function Home({
         <span className="figure">{duration(sum(week))}</span>
         <small>La semana pasada, {duration(sum(last))}</small>
       </button>
+    ),
+    money: data.accounts.length ? (
+      <button className="stack" onClick={() => go("money")}>
+        <span className="figure">{money(cash.available)}</span>
+        <small>
+          Este mes entró {money(flow.income)} y salió {money(flow.expense)}
+        </small>
+        <small>A fin de mes, {money(cash.end)}</small>
+      </button>
+    ) : (
+      none("Aún no registras tu dinero.", "money", "Empezar")
     ),
   };
   return (

@@ -7,7 +7,8 @@ const usd = new Intl.NumberFormat("es-EC", {
   style: "currency",
   currency: "USD",
 });
-export const money = (cents: number) => usd.format(cents / 100);
+export const money = (cents: number) =>
+  (cents < 0 ? "−" : "") + usd.format(Math.abs(cents) / 100);
 export function Ledger({
   entries: all,
   selected,

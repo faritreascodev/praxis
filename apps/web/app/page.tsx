@@ -45,7 +45,8 @@ import Board from "./board";
 import { Commands, type Command as Action } from "./commands";
 import { useShortcuts } from "./shortcuts";
 import { EditorModal, Editor, names } from "./records";
-import { Ledger } from "./ledger";
+import { Money, type MoneyTab } from "./money";
+import { MoneyForm, type MoneyState } from "./money-form";
 import { DayRail } from "./day";
 import { Calendar } from "./calendar";
 import Notes from "./notes";
@@ -85,6 +86,8 @@ export default function Page() {
   const [form, compose] = useState<FormState | null>(null),
     [removed, undo] = useState<{ id: string; title: string } | null>(null),
     [narrow, refine] = useState<TaskFilter>({});
+  const [cash, register] = useState<MoneyState | null>(null),
+    [tab, turn] = useState<MoneyTab>("summary");
   const [filters, setFilters] = useState<Record<string, string>>({});
   const [vertex, point] = useState(""),
     [entry, mark] = useState("");
@@ -110,7 +113,18 @@ export default function Page() {
         break;
       case "journal":
         mark(p.id);
-        select("journal");
+        turn("ledger");
+        select("money");
+        break;
+      case "money":
+        turn("summary");
+        select("money");
+        break;
+      case "plans":
+        register({
+          kind: "plans",
+          item: data.plans.find((t) => t.id === p.id),
+        });
         break;
       case "tasks":
         open(data.tasks.find((t) => t.id === p.id)!);
@@ -125,13 +139,14 @@ export default function Page() {
     }
   }
   const dialog = useRef<HTMLDialogElement>(null);
-  async function run(action?: () => Promise<unknown>) {
+  async function run(action?: () => Promise<unknown>): Promise<boolean> {
     wait(true);
     fail("");
     try {
       await action?.();
       dialog.current?.close();
       set(await api("workspace"));
+      return true;
     } catch (e) {
       const message = (e as Error).message;
       if (message.startsWith("Acceso")) {
@@ -140,6 +155,7 @@ export default function Page() {
         set(null);
         setRecord(null);
         compose(null);
+        register(null);
         undo(null);
         show(false);
         edit(null);
@@ -149,9 +165,10 @@ export default function Page() {
         setFilters({});
         mark("");
         dialog.current?.close();
-        if (!action) return;
+        if (!action) return false;
       }
       fail(message);
+      return false;
     } finally {
       wait(false);
     }
@@ -163,6 +180,7 @@ export default function Page() {
       if (!value) {
         setRecord(null);
         compose(null);
+        register(null);
         undo(null);
         show(false);
         positions.dispose();
@@ -188,6 +206,7 @@ export default function Page() {
     run(async () => {
       await api(kind + "/" + row.id, undefined, "DELETE", item.revision);
       compose(null);
+      register(null);
       setRecord(null);
       if (row.id === view) go("all");
       undo({ id: row.id, title: row.title || row.name || "Registro" });
@@ -217,6 +236,12 @@ export default function Page() {
     void run(() =>
       api("habits/" + h.id + "/days/" + day, {}, on ? "PUT" : "DELETE"),
     );
+  function note(state: MoneyState) {
+    fail("");
+    // The first account comes from the guided start.
+    if (data?.accounts.length) register(state);
+    else select("money");
+  }
   const instant = (e: TimeEntry, ends: string | null) => ({
     title: e.title,
     detail: e.detail,
@@ -265,7 +290,7 @@ export default function Page() {
     t: () => open(create()),
     e: () => launch({ kind: "events" }),
     p: () => open(null),
-    a: () => launch({ kind: "journal" }),
+    a: () => note({ kind: "movements" }),
     ...Object.fromEntries(pages.map((p) => [p.key, () => select(p.id)])),
   });
   const warning = error && <p role="alert">{error}</p>;
@@ -334,8 +359,11 @@ export default function Page() {
         return { label: names.notes, run: () => launch({ kind: "notes" }) };
       case "calendar":
         return { label: names.events, run: () => launch({ kind: "events" }) };
-      case "journal":
-        return { label: names.journal, run: () => launch({ kind: "journal" }) };
+      case "money":
+        return {
+          label: "Nuevo movimiento",
+          run: () => note({ kind: "movements" }),
+        };
       case "goals":
       case "habits":
         return {
@@ -379,9 +407,19 @@ export default function Page() {
         run: () => open(null),
       },
       {
-        label: "Nuevo asiento",
+        label: "Nuevo movimiento",
         group: "Crear",
         key: "A",
+        run: () => note({ kind: "movements" }),
+      },
+      {
+        label: "Nuevo recurrente",
+        group: "Crear",
+        run: () => note({ kind: "plans" }),
+      },
+      {
+        label: names.journal,
+        group: "Crear",
         run: () => launch({ kind: "journal" }),
       },
       ...(
@@ -392,6 +430,8 @@ export default function Page() {
           "skills",
           "evidence",
           "time_entries",
+          "accounts",
+          "categories",
         ] as const
       ).map((kind) => ({
         label: forms[kind].create,
@@ -441,8 +481,20 @@ export default function Page() {
         group: "Asiento",
         run: () => {
           mark(j.id);
-          select("journal");
+          turn("ledger");
+          select("money");
         },
+      })),
+      ...d.movements.map((item) => ({
+        label: item.title,
+        extra: item.day + " " + item.detail,
+        group: "Movimiento",
+        run: () => register({ kind: "movements", item }),
+      })),
+      ...d.plans.map((item) => ({
+        label: item.title,
+        group: "Recurrente",
+        run: () => register({ kind: "plans", item }),
       })),
     ];
   }
@@ -642,8 +694,32 @@ export default function Page() {
             />
           ) : view === "calendar" ? (
             <Calendar data={data} edit={launch} open={open} />
-          ) : view === "journal" ? (
-            <Ledger selected={entry} explore={explore} entries={data.journal} />
+          ) : view === "money" ? (
+            <Money
+              data={data}
+              tab={tab}
+              go={turn}
+              compose={note}
+              form={write}
+              busy={busy}
+              selected={entry}
+              explore={explore}
+              post={() => launch({ kind: "journal" })}
+              settle={(p, day, cents, skip) =>
+                void run(() =>
+                  api(
+                    "plans/" + p.id + "/occurrences/" + day,
+                    { cents, skip },
+                    "PUT",
+                  ),
+                )
+              }
+              begin={(steps) =>
+                void run(async () => {
+                  for (const { path, body } of steps) await api(path, body);
+                })
+              }
+            />
           ) : (
             <>
               <div className={view === "day" && !board ? "daily" : ""}>
@@ -757,6 +833,29 @@ export default function Page() {
                 Ver en el grafo
               </button>
             ) : undefined
+          }
+        />
+      )}
+      {cash && (
+        <MoneyForm
+          key={cash.kind + (cash.item?.id ?? "")}
+          form={cash}
+          data={data}
+          busy={busy}
+          error={error}
+          close={() => register(null)}
+          remove={() => discard(cash.kind, cash.item!)}
+          submit={(values, another) =>
+            run(async () => {
+              const { item, kind } = cash;
+              await api(
+                item ? kind + "/" + item.id : kind,
+                values,
+                item ? "PUT" : "POST",
+                item?.revision,
+              );
+              if (!another) register(null);
+            })
           }
         />
       )}

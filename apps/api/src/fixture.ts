@@ -23,6 +23,10 @@ await provision(db, {
   password: process.env.TEST_PASSWORD,
 });
 await provision(db, {
+  email: "money@example.org",
+  password: process.env.TEST_PASSWORD,
+});
+await provision(db, {
   email: "life@example.org",
   password: process.env.TEST_PASSWORD,
 });

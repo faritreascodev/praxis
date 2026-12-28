@@ -75,6 +75,17 @@ test("recarga sin red, conserva ambas versiones y sincroniza", async ({
   await expect(modal).toHaveCount(0);
   await page.locator(".tick:not([disabled])").last().click();
   await expect(page.getByText("1 de 3 esta semana")).toBeVisible();
+  await page.keyboard.press("6");
+  await page.getByLabel("Saldo en el banco").fill("50");
+  await page.getByRole("button", { name: "Empezar" }).click();
+  await expect(page.locator(".stats > div").first()).toContainText("50,00");
+  await page.keyboard.press("a");
+  await modal.getByLabel("Importe en USD").fill("4.5");
+  await modal.getByLabel("Categoría").selectOption({ label: "Transporte" });
+  await modal.getByRole("button", { name: "Guardar", exact: true }).click();
+  await expect(modal).toHaveCount(0);
+  await expect(page.locator(".stats > div").first()).toContainText("45,50");
+  await page.keyboard.press("1");
   await page.reload({ waitUntil: "domcontentloaded" });
   await expect(page.getByText("Local", { exact: true })).toBeVisible();
   await context.setOffline(false);
@@ -94,6 +105,10 @@ test("recarga sin red, conserva ambas versiones y sincroniza", async ({
     "Local (copia)",
     "Remota",
   ]);
+  expect(result.movements.map((m) => [m.title, m.cents])).toEqual([
+    ["Transporte", 450],
+  ]);
+  expect(result.accounts).toHaveLength(2);
   expect(result.habits.map((h) => [h.title, h.days.length])).toEqual([
     ["Leer", 1],
   ]);

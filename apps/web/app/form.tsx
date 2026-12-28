@@ -4,6 +4,7 @@ import type { Data, Result } from "./model";
 import { today } from "./model";
 import { iso, repeats } from "./dates";
 import { levels } from "./metrics";
+import { accountKinds } from "./finance";
 import {
   activities,
   autonomies,
@@ -23,6 +24,8 @@ export type FormKind =
   | "evidence"
   | "time_entries"
   | "habits"
+  | "accounts"
+  | "categories"
   | "reviews";
 export type Values = Record<string, unknown>;
 export type FormState = { kind: FormKind; item?: Values; preset?: Values };
@@ -38,7 +41,10 @@ type Field = {
     | "select"
     | "ref"
     | "url"
+    | "money"
     | "results";
+  // Shown when creating. Later it keeps its value.
+  fixed?: boolean;
   options?: (d: Data) => [string, string][];
   empty?: string;
   suggest?: (d: Data) => string[];
@@ -310,6 +316,71 @@ export const forms: Record<
       detail,
     ],
   },
+  accounts: {
+    create: "Nueva cuenta",
+    edit: "Editar cuenta",
+    fields: [
+      { ...title, label: "Nombre" },
+      {
+        name: "kind",
+        label: "Tipo",
+        type: "select",
+        half: true,
+        options: entries(accountKinds),
+        start: () => "bank",
+      },
+      {
+        name: "opening",
+        label: "Saldo inicial",
+        type: "money",
+        half: true,
+        required: true,
+        start: () => 0,
+        hint: "En tarjetas y deudas, lo que debes",
+      },
+      {
+        name: "target_cents",
+        label: "Cuánto quieres reunir",
+        type: "money",
+        half: true,
+        min: 0.01,
+        hint: "Opcional, para ahorrar",
+      },
+      { name: "due", label: "Fecha de la meta", type: "date", half: true },
+      {
+        name: "state",
+        label: "Estado",
+        type: "select",
+        options: entries({ active: "Activa", archived: "Archivada" }),
+        start: () => "active",
+      },
+      detail,
+    ],
+  },
+  categories: {
+    create: "Nueva categoría",
+    edit: "Editar categoría",
+    fields: [
+      { ...title, label: "Nombre" },
+      {
+        name: "kind",
+        label: "Tipo",
+        type: "select",
+        half: true,
+        fixed: true,
+        options: entries({ expense: "Gasto", income: "Ingreso" }),
+        start: () => "expense",
+      },
+      {
+        name: "budget_cents",
+        label: "Límite mensual",
+        type: "money",
+        half: true,
+        min: 0.01,
+        hint: "Opcional, solo para gastos",
+      },
+    ],
+  },
   reviews: {
     create: "Escribir revisión",
     edit: "Editar revisión",
@@ -337,6 +408,8 @@ function read(f: Field, raw: string): unknown {
   switch (f.type) {
     case "number":
       return raw === "" ? null : Number(raw);
+    case "money":
+      return raw === "" ? null : Math.round(Number(raw) * 100);
     case "date":
     case "ref":
       return raw || null;
@@ -481,6 +554,7 @@ export function RecordForm({
   }, []);
   const initial = (f: Field) => {
     const v = item ? item[f.name] : (preset?.[f.name] ?? f.start?.());
+    if (f.type === "money") return v == null ? "" : String(Number(v) / 100);
     return f.type === "datetime" ? toLocal(v) : String(v ?? "");
   };
   function control(f: Field) {
@@ -515,7 +589,15 @@ export function RecordForm({
       <>
         <input
           {...common}
-          type={f.type === "datetime" ? "datetime-local" : (f.type ?? "text")}
+          type={
+            f.type === "datetime"
+              ? "datetime-local"
+              : f.type === "money"
+                ? "number"
+                : (f.type ?? "text")
+          }
+          step={f.type === "money" ? "0.01" : undefined}
+          inputMode={f.type === "money" ? "decimal" : undefined}
           min={f.min}
           max={f.type === "number" ? f.max : undefined}
           maxLength={
@@ -578,7 +660,14 @@ export function RecordForm({
         {error && <p role="alert">{error}</p>}
         <div className="fields">
           {fields.map((f) =>
-            f.type === "results" ? (
+            f.fixed && item ? (
+              <input
+                key={f.name}
+                type="hidden"
+                name={f.name}
+                value={initial(f)}
+              />
+            ) : f.type === "results" ? (
               <Results key={f.name} value={results} change={change} />
             ) : (
               <label key={f.name} className={f.half ? "half" : undefined}>

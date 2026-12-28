@@ -4,6 +4,7 @@ import { money } from "./ledger";
 import { FileText, CalendarDays, PencilLine } from "lucide-react";
 import { projectStates } from "./labels";
 import { show } from "./dates";
+import { flowOf } from "./finance";
 export function ProjectContext({
   id,
   data,
@@ -22,6 +23,7 @@ export function ProjectContext({
   const events = data.events.filter((e) => e.project === id);
   const notes = data.notes.filter((e) => e.project === id);
   const journal = data.journal.filter((e) => e.project === id);
+  const spending = flowOf(data.movements.filter((m) => m.project === id));
   return (
     <details className="context" open>
       <summary>
@@ -39,6 +41,11 @@ export function ProjectContext({
         )}
         {project.due && <small>Hasta {show(project.due)}</small>}
         {goal && <small>Objetivo · {goal.title}</small>}
+        {(spending.expense > 0 || spending.income > 0) && (
+          <small>
+            Entró {money(spending.income)} · Salió {money(spending.expense)}
+          </small>
+        )}
       </div>
       <div className="line">
         {notes.map((n) => (

@@ -34,15 +34,17 @@ test("notas enlazadas, tarea, calendario y diario", async ({ page: p }) => {
   await save("Revisión");
   await expect(p.getByText("Revisión")).toBeVisible();
   await p.keyboard.press("6");
-  await p.keyboard.press("a");
+  await p.keyboard.press("?");
+  await dialog.getByText("Nuevo asiento").click();
   await dialog.getByLabel("Importe en USD").fill("24.75");
   await save("Libros");
+  await p.getByRole("button", { name: "Ver el libro" }).click();
   await expect(p.getByRole("cell", { name: "Libros" })).toBeVisible();
   await p.setViewportSize({ width: 390, height: 844 });
   for (const key of ["4", "5", "6"]) {
     await p.keyboard.press(key);
     await expect(p.locator("main h1")).toHaveText(
-      { "4": "Notas", "5": "Calendario", "6": "Contabilidad" }[key]!,
+      { "4": "Notas", "5": "Calendario", "6": "Dinero" }[key]!,
     );
     expect(
       await p.evaluate(() => document.documentElement.scrollWidth),
