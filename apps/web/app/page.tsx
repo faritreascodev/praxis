@@ -37,6 +37,7 @@ const Graph = dynamic(() => import("./graph"), {
   ssr: false,
   loading: () => <p role="status">Preparando mapa…</p>,
 });
+import { Positions } from "./positions";
 const pages = [
   { id: "day", name: "Mi día", Icon: Sun },
   { id: "inbox", name: "Bandeja de entrada", Icon: Inbox },
@@ -53,6 +54,7 @@ const brand = (
   </strong>
 );
 export default function Page() {
+  const [positions, resetPositions] = useState(() => new Positions());
   const [data, set] = useState<Data | null>(),
     [error, fail] = useState(""),
     [busy, wait] = useState(false);
@@ -108,6 +110,8 @@ export default function Page() {
     } catch (e) {
       const message = (e as Error).message;
       if (message.startsWith("Acceso")) {
+        positions.dispose();
+        resetPositions(new Positions());
         set(null);
         setRecord(null);
         show(false);
@@ -391,6 +395,7 @@ export default function Page() {
             />
           ) : view === "graph" ? (
             <Graph
+              positions={positions}
               net={net}
               id={vertex}
               select={point}

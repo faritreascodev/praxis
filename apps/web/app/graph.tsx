@@ -1,4 +1,5 @@
-import { useMemo, useState } from "react";
+import type { Positions } from "./positions";
+import { useEffect, useSyncExternalStore, useMemo, useState } from "react";
 import {
   ArrowUpRight,
   Link2,
@@ -12,6 +13,7 @@ import MapCanvas from "./map-canvas";
 import "./graph.css";
 
 type Props = {
+  positions: Positions;
   net: Network;
   id: string;
   select: (id: string) => void;
@@ -21,6 +23,7 @@ type Props = {
   dark: boolean;
 };
 export default function Graph({
+  positions,
   net,
   id,
   select,
@@ -29,6 +32,16 @@ export default function Graph({
   busy,
   dark,
 }: Props) {
+  const state = useSyncExternalStore(
+    positions.subscribe,
+    positions.snapshot,
+    positions.snapshot,
+  );
+  useEffect(() => {
+    void positions.load();
+    window.addEventListener("online", positions.send);
+    return () => window.removeEventListener("online", positions.send);
+  }, [positions]);
   const [hidden, hide] = useState<Kind[]>([]),
     [focus, limit] = useState(false),
     [query, search] = useState("");
@@ -87,8 +100,17 @@ export default function Graph({
       </div>
       <div className="graphGrid">
         <div>
-          {nodes.length ? (
+          {state === "idle" || state === "loading" ? (
+            <div className="empty" role="status">
+              Recuperando posiciones…
+            </div>
+          ) : state === "unavailable" ? (
+            <button onClick={positions.load}>
+              No se pudo cargar la distribución. Reintentar
+            </button>
+          ) : nodes.length ? (
             <MapCanvas
+              positions={positions}
               nodes={nodes}
               edges={edges}
               selected={active.id}
@@ -99,6 +121,17 @@ export default function Graph({
             <button onClick={() => hide([])}>Restablecer filtros</button>
           )}
           <small>
+            <span role="status">
+              {state === "saving" ? (
+                "Guardando…"
+              ) : state === "saved" ? (
+                "Posiciones guardadas · "
+              ) : state === "error" ? (
+                <button onClick={positions.send}>
+                  Sin guardar · Reintentar
+                </button>
+              ) : null}
+            </span>
             {nodes.length} {nodes.length === 1 ? "elemento" : "elementos"} ·{" "}
             {edges.length} {edges.length === 1 ? "conexión" : "conexiones"} ·
             Arrastra para mover y usa la rueda para ampliar.

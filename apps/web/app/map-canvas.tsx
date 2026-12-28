@@ -1,8 +1,10 @@
 import cytoscape, { type Core } from "cytoscape";
-import { useEffect, useRef } from "react";
-import { Plus, Minus, Maximize2, Shuffle } from "lucide-react";
+import type { Positions, Position } from "./positions";
+import { useState, useEffect, useRef } from "react";
+import { Plus, Minus, Maximize2, Shuffle, Undo2 } from "lucide-react";
 import { colors, Point, Edge } from "./network";
 type Props = {
+  positions: Positions;
   nodes: Point[];
   edges: Edge[];
   selected: string;
@@ -10,6 +12,7 @@ type Props = {
   dark: boolean;
 };
 export default function MapCanvas({
+  positions,
   nodes,
   edges,
   selected,
@@ -18,7 +21,24 @@ export default function MapCanvas({
 }: Props) {
   const canvas = useRef<HTMLDivElement>(null),
     instance = useRef<Core | null>(null);
-  const positions = useRef(new Map<string, { x: number; y: number }>());
+  const [undo, remember] = useState<Position[]>([]);
+  const read = (cy: Core) =>
+    cy
+      .nodes()
+      .map((n) => ({ id: n.id(), x: n.position("x"), y: n.position("y") }));
+  function redistribute(cy: Core) {
+    remember(read(cy));
+    arrange(cy, true);
+  }
+  function revert() {
+    const cy = instance.current;
+    if (!cy) return;
+    for (const row of undo)
+      cy.getElementById(row.id).position({ x: row.x, y: row.y });
+    positions.save(undo);
+    remember([]);
+    fit(cy);
+  }
   const callback = useRef(select);
   useEffect(() => {
     callback.current = select;
@@ -113,22 +133,46 @@ export default function MapCanvas({
     cy.on("mouseout", "node", () => {
       if (canvas.current) canvas.current.style.cursor = "grab";
     });
-    const cache = positions.current;
-    if (nodes.every((p) => cache.has(p.id))) {
-      cy.nodes().positions((n) => cache.get(n.id())!);
+    remember([]);
+    const cache = positions.points;
+    const placed = nodes.filter((n) => cache.has(n.id));
+    if (placed.length) {
+      let right = -Infinity,
+        top = Infinity;
+      for (const p of placed) {
+        const { x, y } = cache.get(p.id)!;
+        right = Math.max(right, x);
+        top = Math.min(top, y);
+      }
+      let index = 0;
+      const columns = Math.ceil(Math.sqrt(nodes.length - placed.length));
+      cy.nodes().positions((n) => {
+        const saved = cache.get(n.id());
+        if (saved) return { x: saved.x, y: saved.y };
+        const i = index++;
+        return {
+          x: right + 160 * (1 + (i % columns)),
+          y: top + 110 * Math.floor(i / columns),
+        };
+      });
       fit(cy);
     } else arrange(cy);
+    const missing = nodes.some((n) => !cache.has(n.id));
+    if (missing) positions.save(read(cy));
+    cy.on("dragfree", "node", (e) => {
+      const n = e.target;
+      positions.save([{ id: n.id(), x: n.position("x"), y: n.position("y") }]);
+      remember([]);
+    });
     const observer = new ResizeObserver(() => cy.resize());
     observer.observe(canvas.current);
     return () => {
       observer.disconnect();
-      cy.nodes().forEach((n) => {
-        cache.set(n.id(), { ...n.position() });
-      });
+
       instance.current = null;
       cy.destroy();
     };
-  }, [nodes, edges, dark]);
+  }, [nodes, edges, dark, positions]);
   useEffect(() => {
     const cy = instance.current;
     if (!cy) return;
@@ -146,7 +190,7 @@ export default function MapCanvas({
       }
     });
   }, [selected, nodes, edges, dark]);
-  function arrange(cy: Core) {
+  function arrange(cy: Core, persist = false) {
     const count = cy.nodes().length;
     if (count === 1) {
       cy.center();
@@ -172,7 +216,10 @@ export default function MapCanvas({
             padding: 50,
             fit: false,
           });
-    layout.one("layoutstop", () => fit(cy));
+    layout.one("layoutstop", () => {
+      fit(cy);
+      if (persist) positions.save(read(cy));
+    });
     layout.run();
   }
   function fit(cy = instance.current) {
@@ -210,10 +257,16 @@ export default function MapCanvas({
         </button>
         <button
           aria-label="Redistribuir"
-          onClick={() => instance.current && arrange(instance.current)}
+          disabled={nodes.length < 2}
+          onClick={() => instance.current && redistribute(instance.current)}
         >
           <Shuffle />
         </button>
+        {undo.length > 0 && (
+          <button aria-label="Deshacer distribución" onClick={revert}>
+            <Undo2 />
+          </button>
+        )}
       </div>
     </div>
   );
