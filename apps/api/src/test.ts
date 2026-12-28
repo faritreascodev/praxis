@@ -248,6 +248,51 @@ test("persistencia, planificación, aislamiento y cierre", async () => {
       .send(planned)
       .expect(404);
     assert.equal((await bob.get(base + "workspace")).body.tasks.length, 0);
+    const syncId = crypto.randomUUID();
+    const headers = {
+      ...origin,
+      "X-Praxis-Owner": mine.owner,
+      "X-Praxis-Id": syncId,
+      "X-Praxis-Op": crypto.randomUUID(),
+    };
+    await bob
+      .post(base + "journal")
+      .set(headers)
+      .send(j)
+      .expect(401);
+    for (let i = 0; i < 2; i++)
+      await alice
+        .post(base + "journal")
+        .set(headers)
+        .send(j)
+        .expect(201);
+    assert.equal((await alice.get(base + "workspace")).body.journal.length, 2);
+    const eventPath = base + "events/" + mine.events[0].id;
+    const editHeaders = { ...headers, "X-Praxis-Revision": "1" };
+    for (let i = 0; i < 2; i++)
+      assert.equal(
+        (
+          await alice
+            .put(eventPath)
+            .set(editHeaders)
+            .send({ ...ev, title: "Cita" })
+            .expect(200)
+        ).body.revision,
+        2,
+      );
+    await alice
+      .put(eventPath)
+      .set({ ...editHeaders, "X-Praxis-Op": crypto.randomUUID() })
+      .send(ev)
+      .expect(409);
+    await bob.put(eventPath).set(origin).send(ev).expect(404);
+    const sameProject = await alice
+      .post(base + "projects")
+      .set({ ...headers, "X-Praxis-Id": crypto.randomUUID() })
+      .send({ name: "Guardado local" })
+      .expect(201);
+    assert.ok(sameProject.body.id);
+
     const layout = base + "graph/positions";
     const pos = { id: first, x: 13.5, y: -12 };
     await alice.put(layout).set(origin).send([pos]).expect(204);
