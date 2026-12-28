@@ -9,7 +9,7 @@ import {
 } from "lucide-react";
 import { subscribe, snapshot, sync, enable, disable } from "./client";
 import { find, type Payload, type Choice } from "./operations";
-import type { Data } from "../model";
+import { states, type State, type Data } from "../model";
 import "./panel.css";
 export const useConnection = () =>
   useSyncExternalStore(subscribe, snapshot, snapshot);
@@ -21,7 +21,14 @@ function Detail({ row, label }: { row?: Payload; label: string }) {
         <>
           <b>{String(row.title || row.name || row.label || "Registro")}</b>
           <p>
-            {[row.day, row.starts, row.ends, row.state, row.notebook, row.body]
+            {[
+              row.day,
+              row.starts,
+              row.ends,
+              states[row.state as State],
+              row.notebook,
+              row.body,
+            ]
               .filter(Boolean)
               .join(" · ")}
           </p>

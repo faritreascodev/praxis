@@ -133,13 +133,7 @@
 .linker button.primary {
   width: auto;
 }
-.srOnly {
-  position: absolute;
-  clip-path: inset(50%);
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-}
+
 .content:has(.brain) {
   max-width: 1550px;
   padding: 3vh 3%;
