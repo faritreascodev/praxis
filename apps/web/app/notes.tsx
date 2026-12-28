@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import {
   Pin,
   Pencil,
@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import { Data, Note, Task } from "./model";
 import type { Editor } from "./records";
+const Markdown = lazy(() => import("react-markdown"));
 export default function Notes({
   data,
   id,
@@ -26,6 +27,10 @@ export default function Notes({
 }) {
   const [book, filter] = useState(""),
     [q, search] = useState("");
+  useEffect(() => {
+    filter("");
+    search("");
+  }, [id]);
   const visible = data.notes.filter(
     (n) =>
       (!book || book === n.notebook) &&
@@ -87,7 +92,26 @@ export default function Notes({
               Crear tarea
             </button>
           </div>
-          <p>{current.body}</p>
+          <div className="prose">
+            <Suspense fallback={<p>{current.body}</p>}>
+              <Markdown
+                skipHtml
+                disallowedElements={["img"]}
+                components={{
+                  a: ({ href, children }) =>
+                    href && /^https?:\/\//i.test(href) ? (
+                      <a href={href} rel="noreferrer noopener" target="_blank">
+                        {children}
+                      </a>
+                    ) : (
+                      <span>{children}</span>
+                    ),
+                }}
+              >
+                {current.body}
+              </Markdown>
+            </Suspense>
+          </div>
           <h4>
             <Link2 />
             Conexiones

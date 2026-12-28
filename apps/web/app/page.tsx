@@ -24,7 +24,8 @@ import { Commands, type Command as Action } from "./commands";
 import { useShortcuts } from "./shortcuts";
 import { EditorModal, Editor, names } from "./records";
 import { Ledger } from "./ledger";
-import { Calendar, Agenda } from "./calendar";
+import { DayRail } from "./day";
+import { Calendar } from "./calendar";
 import Notes from "./notes";
 import { ProjectContext } from "./context";
 import "./workspace.css";
@@ -304,7 +305,6 @@ export default function Page() {
           {warning}
           {view === "notes" ? (
             <Notes
-              key={noteId}
               data={data}
               id={noteId}
               select={focusNote}
@@ -320,60 +320,70 @@ export default function Page() {
             <Ledger entries={data.journal} />
           ) : (
             <>
-              {view === "day" && (
-                <Agenda data={data} day={date} edit={launch} />
-              )}
-              {project && (
-                <ProjectContext
-                  id={project.id}
-                  data={data}
-                  read={read}
-                  edit={launch}
-                />
-              )}
-              {list.length > 0 && (
-                <div className="progress">
-                  <progress value={completed} max={list.length} />
-                  <small>
-                    {completed} de {list.length} completadas
-                  </small>
-                </div>
-              )}
-              {
-                <form
-                  className="quick"
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    const field = e.currentTarget.elements.namedItem(
-                      "title",
-                    ) as HTMLInputElement;
-                    if (field.value.trim()) {
-                      const value = field.value;
-                      run(async () => {
-                        await api("tasks", create(value));
-                        field.value = "";
-                      });
-                    }
-                  }}
-                >
-                  <Plus />
-                  <input
-                    required
-                    name="title"
-                    maxLength={240}
-                    placeholder="Agregar una tarea y pulsar Enter"
-                    aria-label="Agregar tarea"
-                    disabled={busy}
+              <div className={view === "day" && !board ? "daily" : ""}>
+                <div style={{ minWidth: 0 }}>
+                  {project && (
+                    <ProjectContext
+                      id={project.id}
+                      data={data}
+                      read={read}
+                      edit={launch}
+                    />
+                  )}
+                  {list.length > 0 && (
+                    <div className="progress">
+                      <progress value={completed} max={list.length} />
+                      <small>
+                        {completed} de {list.length} completadas
+                      </small>
+                    </div>
+                  )}
+                  {
+                    <form
+                      className="quick"
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        const field = e.currentTarget.elements.namedItem(
+                          "title",
+                        ) as HTMLInputElement;
+                        if (field.value.trim()) {
+                          const value = field.value;
+                          run(async () => {
+                            await api("tasks", create(value));
+                            field.value = "";
+                          });
+                        }
+                      }}
+                    >
+                      <Plus />
+                      <input
+                        required
+                        name="title"
+                        maxLength={240}
+                        placeholder="Agregar una tarea y pulsar Enter"
+                        aria-label="Agregar tarea"
+                        disabled={busy}
+                      />
+                    </form>
+                  }
+                  <Board
+                    tasks={list}
+                    projects={projects}
+                    board={board}
+                    edit={open}
+                    save={save}
                   />
-                </form>
-              }
-              <Board
-                tasks={list}
-                projects={projects}
-                board={board}
-                edit={open}
-                save={save}
-              />
+                </div>
+                {view === "day" && (
+                  <DayRail
+                    date={date}
+                    data={data}
+                    read={read}
+                    edit={launch}
+                    select={select}
+                  />
+                )}
+              </div>
             </>
           )}
           <button className="hint" onClick={commands}>

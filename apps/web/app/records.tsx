@@ -38,6 +38,7 @@ export function EditorModal({
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     ref.current?.showModal();
+    ref.current?.querySelector("input")?.focus();
   }, []);
   const { item, kind } = editor;
   const [debit, setDebit] = useState("Gastos");
@@ -99,7 +100,7 @@ export function EditorModal({
               Contenido
               <textarea
                 name="body"
-                placeholder="Anota ideas, decisiones o preguntas. Usa #etiquetas para encontrarlas."
+                placeholder="Usa Markdown, listas y #etiquetas para organizar tus ideas."
                 maxLength={30000}
                 defaultValue={editor.item?.body}
               />
