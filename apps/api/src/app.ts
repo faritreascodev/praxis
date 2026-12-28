@@ -1,3 +1,4 @@
+import { connections } from "./connections.ts";
 import { task } from "./task.ts";
 import { modules, readModules } from "./modules.ts";
 import express from "express";
@@ -34,7 +35,7 @@ export function app(db: DB) {
     res.sendStatus(200);
   });
   api.use("/api/v1", auth(db));
-  api.use("/api/v1", modules(db));
+  api.use("/api/v1", connections(db), modules(db));
   const { query } = db;
   api.get("/api/v1/workspace", async (_, res) => {
     const params = [res.locals.space];
@@ -46,7 +47,16 @@ export function app(db: DB) {
       "select id,name from projects where space=$1 order by name",
       params,
     );
-    res.json({ tasks, projects, ...(await readModules(db, res.locals.space)) });
+    const edges = await query(
+      "select source,target,label from connections where space=$1",
+      params,
+    );
+    res.json({
+      connections: edges,
+      tasks,
+      projects,
+      ...(await readModules(db, res.locals.space)),
+    });
   });
   api.post("/api/v1/projects", async (req, res) => {
     const { name } = z

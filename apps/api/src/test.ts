@@ -146,6 +146,37 @@ test("persistencia, planificación, aislamiento y cierre", async () => {
     );
     assert.equal(mine.events[0].starts, ev.starts);
     assert.equal(mine.journal[0].cents, 500);
+    const pathEdge = base + "connections";
+    const ids = [project, id, first, mine.events[0].id, mine.journal[0].id];
+    const pair = { source: first, target: id, label: "Fuente" };
+    for (const [i, source] of ids.entries()) {
+      await alice
+        .put(pathEdge)
+        .set(origin)
+        .send({ source, target: ids[(i + 1) % ids.length], label: "Contexto" })
+        .expect(204);
+    }
+    await alice.put(pathEdge).set(origin).send(pair).expect(204);
+    await alice
+      .put(pathEdge)
+      .set(origin)
+      .send({ ...pair, target: first })
+      .expect(400);
+    await bob.put(pathEdge).set(origin).send(pair).expect(404);
+    await bob
+      .delete(pathEdge + "/" + first + "/" + id)
+      .set(origin)
+      .expect(404);
+    assert.equal(
+      (await alice.get(base + "workspace")).body.connections.length,
+      5,
+    );
+    await alice
+      .delete(pathEdge + "/" + id + "/" + first)
+      .set(origin)
+      .expect(204);
+    assert.deepEqual((await bob.get(base + "workspace")).body.connections, []);
+
     assert.deepEqual((await bob.get(base + "workspace")).body.notes, []);
     await alice
       .put(base + "notes/" + second)
@@ -176,7 +207,9 @@ test("persistencia, planificación, aislamiento y cierre", async () => {
     await db.close();
     db = await connect("", path);
     server = app(db);
-    const tasks = (await (await login(a)).get(base + "workspace")).body.tasks;
+    const reopened = (await (await login(a)).get(base + "workspace")).body;
+    assert.equal(reopened.connections.length, 4);
+    const tasks = reopened.tasks;
     assert.equal(tasks.length, 1);
     assert.equal(tasks[0].day, planned.day);
     assert.equal(tasks[0].project, project);
