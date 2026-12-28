@@ -90,6 +90,9 @@ export function EditorModal({
               kind,
               {
                 ...base,
+                ...(editor.kind === "notes" && editor.item
+                  ? { revision: editor.item.revision }
+                  : {}),
                 blocks: JSON.parse(String(fields.blocks)),
                 pinned: values.has("pinned"),
                 links: values.getAll("links"),

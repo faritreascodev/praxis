@@ -16,6 +16,7 @@ export type Task = {
 };
 type RecordBase = { id: string; title: string; project: string | null };
 export type Note = RecordBase & {
+  revision: number;
   body: string;
   blocks?: import("./blocks").ContentBlock[] | null;
   notebook: string;
