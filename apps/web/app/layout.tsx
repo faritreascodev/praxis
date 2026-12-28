@@ -1,5 +1,10 @@
 import { Register } from "./register";
-export const viewport = { themeColor: "#5142c6" };
+export const viewport = {
+  themeColor: "#5142c6",
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover" as const,
+};
 import { GeistSans } from "geist/font/sans";
 import "./style.css";
 export const metadata = {

@@ -4,6 +4,7 @@ import type { Data } from "./model";
 import { api, today } from "./model";
 import { show } from "./dates";
 import { money } from "./ledger";
+import { isDebt } from "./finance";
 import { direct } from "./offline/client";
 import {
   columns,
@@ -36,7 +37,8 @@ export function StatementImport({
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const accounts = data.accounts.filter((a) => a.state === "active");
-  const [id, pick] = useState(initial || (accounts[0]?.id ?? "")),
+  const own = accounts.filter((a) => !isDebt(a));
+  const [id, pick] = useState(initial || (own[0]?.id ?? "")),
     [sheet, load] = useState<Sheet | null>(null),
     [map, assign] = useState<Layout>({}),
     [monthFirst, order] = useState(false),
@@ -122,6 +124,9 @@ export function StatementImport({
             due: account.due,
             state: account.state,
             detail: account.detail,
+            party: account.party ?? "",
+            installments: account.installments ?? null,
+            repeat: account.repeat ?? null,
             opening,
           },
           "PUT",
@@ -235,7 +240,7 @@ export function StatementImport({
                   restart();
                 }}
               >
-                {accounts.map((a) => (
+                {own.map((a) => (
                   <option key={a.id} value={a.id}>
                     {a.title}
                   </option>

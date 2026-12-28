@@ -833,3 +833,251 @@ progress[data-over]::-moz-progress-bar {
     grid-column: 2 / -1;
   }
 }
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 4px 0 16px;
+}
+.actions button {
+  border: 1px solid var(--line);
+  min-height: 42px;
+  padding: 9px 14px;
+  font-weight: 500;
+}
+.actions .primary {
+  border-color: transparent;
+}
+/* An open list must not stretch its neighbours. */
+.cards:has(.debt) {
+  align-items: start;
+}
+.debt .actions {
+  margin: 4px 0 0;
+}
+.debt .actions button {
+  flex: 1 1 auto;
+  justify-content: center;
+}
+.debt p {
+  color: var(--ink);
+}
+.debt p.overdue {
+  color: #b32c42;
+}
+.dark .debt p.overdue {
+  color: #ff98aa;
+}
+.debt[data-late] {
+  border-color: #c0354b;
+}
+.debt details {
+  margin: 6px 0 0;
+}
+.three {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.paySource {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.paySource select {
+  width: auto;
+  margin: 0;
+}
+.installments {
+  list-style: none;
+  padding: 0;
+  margin: 8px 0 0;
+  max-height: 340px;
+  overflow: auto;
+}
+.installments li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 2px;
+  border-bottom: 1px solid var(--line);
+}
+.installments span {
+  flex: 1;
+  min-width: 0;
+}
+.installments b {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+.pay {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  justify-content: center;
+  border: 1.5px solid var(--muted);
+  flex: none;
+}
+.pay[aria-checked="false"] svg {
+  visibility: hidden;
+}
+.pay[aria-checked="true"] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: white;
+}
+header {
+  position: sticky;
+  top: 0;
+  background: var(--bg);
+  z-index: 1;
+}
+/* Save and delete stay in view while the form scrolls. */
+.formActions {
+  position: sticky;
+  bottom: 0;
+  background: var(--bg);
+  padding: 10px 0;
+}
+.fab,
+.dock .create {
+  background: var(--accent);
+  color: white;
+  justify-content: center;
+}
+.fab {
+  position: fixed;
+  right: 28px;
+  bottom: 28px;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  box-shadow: 0 6px 20px #20245040;
+  z-index: 1;
+}
+.fab:hover,
+.dock .create:hover {
+  background: var(--accent);
+  filter: brightness(1.1);
+}
+.fab svg,
+.dock .create svg {
+  width: 24px;
+  height: 24px;
+}
+.content {
+  padding-bottom: 110px;
+}
+.dock {
+  display: none;
+}
+.sheet {
+  width: min(460px, 94vw);
+}
+.quickGrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 14px;
+}
+.quickGrid button {
+  min-height: 60px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 12px 14px;
+  font-weight: 500;
+}
+.quickGrid button:first-child:nth-last-child(odd) {
+  grid-column: 1 / -1;
+}
+@media (max-width: 760px) {
+  .fab,
+  header .mainAction {
+    display: none;
+  }
+  .content {
+    padding-bottom: calc(110px + env(safe-area-inset-bottom));
+  }
+  .dock {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    align-items: center;
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 3;
+    background: var(--bg);
+    color: var(--ink);
+    border-top: 1px solid var(--line);
+    padding: 6px 6px calc(6px + env(safe-area-inset-bottom));
+  }
+  .dock button {
+    flex-direction: column;
+    justify-content: center;
+    gap: 3px;
+    min-height: 50px;
+    padding: 4px;
+    font-size: 12px;
+    color: var(--muted);
+    position: relative;
+  }
+  .dock button[aria-current] {
+    color: var(--ink);
+    font-weight: 600;
+    background: color-mix(in srgb, var(--accent) 11%, transparent);
+  }
+  .dock svg {
+    width: 21px;
+    height: 21px;
+  }
+  .dock .create {
+    color: white;
+    width: 54px;
+    min-height: 54px;
+    border-radius: 50%;
+    justify-self: center;
+  }
+  .dock .badge {
+    position: absolute;
+    top: 2px;
+    left: calc(50% + 6px);
+    margin: 0;
+  }
+  aside {
+    bottom: calc(63px + env(safe-area-inset-bottom));
+  }
+  /* Dialogs rise from the bottom, within reach of the thumb. */
+  dialog.editor,
+  dialog.sheet {
+    width: 100vw;
+    max-width: none;
+    margin: auto 0 0;
+    max-height: 92dvh;
+    border-radius: 18px 18px 0 0;
+    padding-bottom: calc(16px + env(safe-area-inset-bottom));
+  }
+  .formActions button {
+    min-height: 48px;
+  }
+  .formActions .primary {
+    flex: 1;
+  }
+  .tabs {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .tabs button {
+    flex: none;
+  }
+}
+@media (pointer: coarse) {
+  button,
+  select,
+  summary,
+  label input:not([type="checkbox"], [type="radio"]) {
+    min-height: 44px;
+  }
+  .pay {
+    width: 44px;
+    height: 44px;
+  }
+}

@@ -36,7 +36,9 @@ test("arrastre, persistencia, redistribución y deshacer", async ({
   page: p,
 }) => {
   test.setTimeout(60000);
-  const headers = { Origin: "http://localhost:3100" };
+  const headers = {
+    Origin: "http://localhost:" + (process.env.WEB_PORT || "3100"),
+  };
   const login = await p.request.post("/api/v1/login", {
     headers,
     data: {

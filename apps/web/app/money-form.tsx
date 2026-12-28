@@ -3,7 +3,7 @@ import { Trash2, X } from "lucide-react";
 import type { Data, Movement, Plan } from "./model";
 import { today } from "./model";
 import type { Values } from "./form";
-import { flows, rhythms } from "./finance";
+import { flows, isDebt, rhythms, spendable } from "./finance";
 
 export type MoneyState =
   | { kind: "movements"; item?: Movement; preset?: Partial<Movement> }
@@ -40,7 +40,10 @@ export function MoneyForm({
     const last = localStorage.praxisAccount;
     return (
       from.account ??
-      (accounts.some((a) => a.id === last) ? last : (accounts[0]?.id ?? ""))
+      (accounts.some((a) => a.id === last && !isDebt(a))
+        ? last
+        : ((accounts.find(spendable) ?? accounts.find((a) => !isDebt(a)))?.id ??
+          ""))
     );
   });
   useEffect(() => {
@@ -57,11 +60,14 @@ export function MoneyForm({
     : item
       ? "Editar movimiento"
       : "Nuevo movimiento";
-  const options = accounts.map((a) => (
-    <option key={a.id} value={a.id}>
-      {a.title}
-    </option>
-  ));
+  // Nobody buys lunch with a debt. Debts only take part in transfers.
+  const options = accounts
+    .filter((a) => flow === "transfer" || !isDebt(a) || used.includes(a.id))
+    .map((a) => (
+      <option key={a.id} value={a.id}>
+        {a.title}
+      </option>
+    ));
   return (
     <dialog
       ref={dialog}
@@ -105,6 +111,13 @@ export function MoneyForm({
               category,
               project: v.project || null,
               detail: v.detail.trim(),
+              // Editing a payment keeps the installment it covers.
+              ...(!recurring &&
+              flow === "transfer" &&
+              from.debt &&
+              [account, v.target].includes(from.debt)
+                ? { debt: from.debt, installment: from.installment }
+                : {}),
               ...(recurring
                 ? {
                     repeat: v.repeat,
@@ -143,7 +156,12 @@ export function MoneyForm({
                 name="flow"
                 value={k}
                 checked={flow === k}
-                onChange={() => change(k)}
+                onChange={() => {
+                  change(k);
+                  const now = accounts.find((a) => a.id === account);
+                  if (k !== "transfer" && now && isDebt(now))
+                    pick(accounts.find((a) => !isDebt(a))?.id ?? "");
+                }}
               />
               {flows[k]}
             </label>

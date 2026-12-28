@@ -51,6 +51,13 @@ export function Login({
                 autoComplete="current-password"
               />
             </label>
+            <label className="line option">
+              <input type="checkbox" name="remember" />
+              <span>
+                Mantener la sesión en este dispositivo
+                <small>Se cierra tras 30 días sin usarlo</small>
+              </span>
+            </label>
             <button className="primary" disabled={busy}>
               {busy ? "Entrando…" : "Entrar"}
             </button>

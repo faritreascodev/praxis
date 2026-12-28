@@ -2,7 +2,9 @@ import { test, expect } from "@playwright/test";
 test("el mismo proyecto reúne los cinco módulos", async ({ page }, info) => {
   test.setTimeout(60000);
   await page.setViewportSize({ width: 1440, height: 930 });
-  const headers = { Origin: "http://localhost:3100" };
+  const headers = {
+    Origin: "http://localhost:" + (process.env.WEB_PORT || "3100"),
+  };
   async function create(path: string, data: object) {
     const result = await page.request.post("/api/v1/" + path, {
       data,

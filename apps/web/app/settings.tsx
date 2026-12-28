@@ -4,6 +4,7 @@ import {
   Download,
   FileUp,
   KeyRound,
+  LogOut,
   RotateCcw,
   Trash2,
 } from "lucide-react";
@@ -14,6 +15,14 @@ import { download } from "./csv";
 import { calendar } from "./ics";
 import { useConnection } from "./offline/panel";
 
+type Device = {
+  id: string;
+  label: string;
+  created: string;
+  seen: string;
+  lasting: boolean;
+  current: boolean;
+};
 type Removed = { id: string; kind: string; title: string; deleted: string };
 const kinds: Record<string, string> = {
   tasks: "Tarea",
@@ -40,6 +49,7 @@ export function Settings({
   refresh: () => Promise<unknown>;
 }) {
   const connection = useConnection();
+  const [devices, know] = useState<Device[] | null>(null);
   const [trash, fill] = useState<Removed[] | null>(null),
     [message, tell] = useState(""),
     [error, fail] = useState(""),
@@ -57,9 +67,12 @@ export function Settings({
       wait(false);
     }
   }
+  const known = async () => know(await direct("sessions"));
   const list = async () => fill(await direct("trash"));
   useEffect(() => {
-    if (!connection.offline) void list().catch(() => fill(null));
+    if (connection.offline) return;
+    void list().catch(() => fill(null));
+    void known().catch(() => know(null));
   }, [connection.offline]);
   return (
     <div className="settings">
@@ -201,6 +214,46 @@ export function Settings({
             >
               <Trash2 />
             </button>
+          </div>
+        ))
+      )}
+      <h2>Dispositivos con sesión</h2>
+      <p className="lead">
+        Lo que cambias en uno aparece en los demás al momento. Si pierdes uno,
+        cierra su sesión desde aquí.
+      </p>
+      {devices === null ? (
+        <p className="lead">Conéctate para consultar los dispositivos.</p>
+      ) : (
+        devices.map((d) => (
+          <div className="row" key={d.id}>
+            <span className="detail">
+              {d.label || "Otro dispositivo"}
+              <small>
+                {d.current
+                  ? "Este dispositivo"
+                  : "Usado el " + new Date(d.seen).toLocaleString("es")}
+                {d.lasting ? " · Sesión recordada" : ""}
+              </small>
+            </span>
+            {!d.current && (
+              <button
+                disabled={busy}
+                aria-label={
+                  "Cerrar sesión en " + (d.label || "otro dispositivo")
+                }
+                onClick={() =>
+                  void run(async () => {
+                    await direct("sessions/" + d.id, "DELETE");
+                    await known();
+                    return "Sesión cerrada en ese dispositivo.";
+                  })
+                }
+              >
+                <LogOut />
+                Cerrar sesión
+              </button>
+            )}
           </div>
         ))
       )}

@@ -326,7 +326,11 @@ export const forms: Record<
         label: "Tipo",
         type: "select",
         half: true,
-        options: entries(accountKinds),
+        // Debts have their own form, with who and how they are paid.
+        options: () =>
+          Object.entries(accountKinds).filter(
+            ([kind]) => kind !== "loan" && kind !== "receivable",
+          ),
         start: () => "bank",
       },
       {
@@ -336,7 +340,7 @@ export const forms: Record<
         half: true,
         required: true,
         start: () => 0,
-        hint: "En tarjetas y deudas, lo que debes",
+        hint: "En tarjetas, lo que debes",
       },
       {
         name: "target_cents",

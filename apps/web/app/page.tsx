@@ -1,6 +1,12 @@
 "use client";
 import { useMemo, useEffect, useState, useRef } from "react";
 import {
+  ArrowDownLeft,
+  ArrowUpRight,
+  CalendarDays,
+  HandCoins,
+  NotebookText,
+  SquareCheckBig,
   Network,
   Layers,
   Command,
@@ -47,6 +53,9 @@ import { useShortcuts } from "./shortcuts";
 import { EditorModal, Editor, names } from "./records";
 import { Money, type MoneyTab } from "./money";
 import { MoneyForm, type MoneyState } from "./money-form";
+import { DebtForm, type DebtState } from "./debts";
+import { isDebt } from "./finance";
+import { CreateSheet, Dock } from "./dock";
 import { DayRail } from "./day";
 import { Calendar } from "./calendar";
 import Notes from "./notes";
@@ -88,6 +97,8 @@ export default function Page() {
     [narrow, refine] = useState<TaskFilter>({});
   const [cash, register] = useState<MoneyState | null>(null),
     [tab, turn] = useState<MoneyTab>("summary");
+  const [owing, owe] = useState<DebtState | null>(null),
+    [sheet, raise] = useState(false);
   const [filters, setFilters] = useState<Record<string, string>>({});
   const [vertex, point] = useState(""),
     [entry, mark] = useState("");
@@ -118,6 +129,10 @@ export default function Page() {
         break;
       case "money":
         turn("summary");
+        select("money");
+        break;
+      case "debts":
+        turn("debts");
         select("money");
         break;
       case "plans":
@@ -156,6 +171,8 @@ export default function Page() {
         setRecord(null);
         compose(null);
         register(null);
+        owe(null);
+        raise(false);
         undo(null);
         show(false);
         edit(null);
@@ -181,6 +198,8 @@ export default function Page() {
         setRecord(null);
         compose(null);
         register(null);
+        owe(null);
+        raise(false);
         undo(null);
         show(false);
         positions.dispose();
@@ -207,6 +226,7 @@ export default function Page() {
       await api(kind + "/" + row.id, undefined, "DELETE", item.revision);
       compose(null);
       register(null);
+      owe(null);
       setRecord(null);
       if (row.id === view) go("all");
       undo({ id: row.id, title: row.title || row.name || "Registro" });
@@ -239,8 +259,12 @@ export default function Page() {
   function note(state: MoneyState) {
     fail("");
     // The first account comes from the guided start.
-    if (data?.accounts.length) register(state);
+    if (data?.accounts.some((a) => !isDebt(a))) register(state);
     else select("money");
+  }
+  function debt(state: DebtState) {
+    fail("");
+    owe(state);
   }
   const instant = (e: TimeEntry, ends: string | null) => ({
     title: e.title,
@@ -291,6 +315,8 @@ export default function Page() {
     e: () => launch({ kind: "events" }),
     p: () => open(null),
     a: () => note({ kind: "movements" }),
+    d: () => debt({ kind: "loan" }),
+    c: () => raise(true),
     ...Object.fromEntries(pages.map((p) => [p.key, () => select(p.id)])),
   });
   const warning = error && <p role="alert">{error}</p>;
@@ -379,6 +405,40 @@ export default function Page() {
         return { label: "Nueva tarea", run: () => open(create()) };
     }
   })();
+  // The current page goes first, then what is written down most often.
+  const quick = [
+    // The ones below already cover the most common pages.
+    ...(["goals", "habits", "learning"].includes(view)
+      ? [{ label: primary.label, Icon: Plus, run: primary.run }]
+      : []),
+    {
+      label: "Gasto",
+      Icon: ArrowUpRight,
+      run: () => note({ kind: "movements", preset: { kind: "expense" } }),
+    },
+    {
+      label: "Ingreso",
+      Icon: ArrowDownLeft,
+      run: () => note({ kind: "movements", preset: { kind: "income" } }),
+    },
+    {
+      label: "Pagar deuda",
+      Icon: HandCoins,
+      run: () => visit({ id: "", kind: "debts" }),
+    },
+    { label: "Tarea", Icon: SquareCheckBig, run: () => open(create()) },
+    {
+      label: "Nota",
+      Icon: NotebookText,
+      run: () => launch({ kind: "notes" }),
+    },
+    {
+      label: "Evento",
+      Icon: CalendarDays,
+      run: () => launch({ kind: "events" }),
+    },
+  ];
+  const alerts = notices(data, date, new Date()).length;
   const completed = list.filter((t) => t.state === "done").length;
   function actionList(d: Data): Action[] {
     return [
@@ -411,6 +471,12 @@ export default function Page() {
         group: "Crear",
         key: "A",
         run: () => note({ kind: "movements" }),
+      },
+      {
+        label: "Nueva deuda",
+        group: "Crear",
+        key: "D",
+        run: () => debt({ kind: "loan" }),
       },
       {
         label: "Nuevo recurrente",
@@ -511,7 +577,7 @@ export default function Page() {
       <Navigation
         brand={brand}
         pages={pages}
-        alerts={notices(data, date, new Date()).length}
+        alerts={alerts}
         view={view}
         select={select}
         open={open}
@@ -538,7 +604,7 @@ export default function Page() {
           >
             <Command />
           </button>
-          <button className="primary" onClick={primary.run}>
+          <button className="primary mainAction" onClick={primary.run}>
             <Plus />
             <span>{primary.label}</span>
           </button>
@@ -714,6 +780,9 @@ export default function Page() {
               explore={explore}
               post={() => launch({ kind: "journal" })}
               refresh={() => void run()}
+              owe={debt}
+              pay={(body) => void run(() => api("movements", body))}
+              undo={(m) => discard("movements", m)}
               settle={(p, day, cents, skip) =>
                 void run(() =>
                   api(
@@ -806,6 +875,52 @@ export default function Page() {
           </button>
         </div>
       </main>
+      <button
+        className="fab"
+        aria-label="Crear"
+        title="Crear (C)"
+        onClick={() => raise(true)}
+      >
+        <Plus />
+      </button>
+      <Dock
+        view={view}
+        select={select}
+        menu={() => collapse(!compact)}
+        open={compact}
+        create={() => raise(true)}
+        alerts={alerts}
+      />
+      {sheet && <CreateSheet items={quick} close={() => raise(false)} />}
+      {owing && (
+        <DebtForm
+          form={owing}
+          busy={busy}
+          error={error}
+          used={
+            !!owing.item &&
+            [...data.movements, ...data.plans].some(
+              (m) =>
+                m.account === owing.item!.id || m.target === owing.item!.id,
+            )
+          }
+          close={() => owe(null)}
+          remove={() => discard("accounts", owing.item!)}
+          submit={(values) =>
+            void run(async () => {
+              const { item } = owing;
+              await api(
+                item ? "accounts/" + item.id : "accounts",
+                values,
+                item ? "PUT" : "POST",
+                item?.revision,
+              );
+              owe(null);
+              visit({ id: "", kind: "debts" });
+            })
+          }
+        />
+      )}
       {palette && (
         <Commands
           advanced={(q) => {

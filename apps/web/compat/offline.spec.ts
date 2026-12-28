@@ -46,7 +46,7 @@ test("recarga sin red, conserva ambas versiones y sincroniza", async ({
     (await (await page.request.get("/api/v1/workspace")).json()) as Data;
   const task = (await space()).tasks.find((t) => t.title === "Inicial")!;
   const remote = await page.request.put("/api/v1/tasks/" + task.id, {
-    headers: { Origin: "http://localhost:3100" },
+    headers: { Origin: "http://localhost:" + (process.env.WEB_PORT || "3100") },
     data: {
       title: "Remota",
       day: task.day,

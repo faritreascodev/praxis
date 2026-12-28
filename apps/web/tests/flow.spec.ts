@@ -24,7 +24,10 @@ test("captura a ejecución", async ({ page: p }) => {
   await p.getByLabel("Estado").selectOption("doing");
   await p.getByText("Guardar").click();
   await expect(p.getByText("Practicar")).toHaveCount(0);
-  await p.getByText("Mi día", { exact: true }).click();
+  await p
+    .getByRole("complementary")
+    .getByRole("button", { name: "Mi día" })
+    .click();
   await p.getByText("Kanban").click();
   await p
     .locator("article")

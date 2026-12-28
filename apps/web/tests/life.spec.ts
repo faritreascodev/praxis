@@ -91,7 +91,7 @@ test("objetivo, tarea recurrente, papelera, tiempo, hábito y evidencia", async 
     dialog.getByText("1 listos, 0 repetidos, 1 con errores"),
   ).toBeVisible();
   await dialog.getByRole("button", { name: "Importar 1" }).click();
-  await dialog.getByText("Listo").click();
+  await dialog.getByRole("button", { name: "Listo", exact: true }).click();
   await expect(p.getByText("PostgreSQL")).toBeVisible();
   await p.getByRole("button", { name: "Competencias" }).click();
   await p.getByRole("button", { name: "Competencia", exact: true }).click();

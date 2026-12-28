@@ -7,6 +7,7 @@ import {
   ChevronRight,
   Download,
   FileUp,
+  HandCoins,
   Landmark,
   Plus,
   Repeat2,
@@ -21,6 +22,7 @@ import { download, toCsv } from "./csv";
 import { fold } from "./network";
 import { Ledger, money } from "./ledger";
 import { StatementImport } from "./statement-import";
+import { Debts, type DebtState } from "./debts";
 import {
   accountKinds,
   balances,
@@ -30,6 +32,7 @@ import {
   flows,
   forecast,
   inMonth,
+  isDebt,
   pending,
   pendingDates,
   rhythms,
@@ -39,6 +42,7 @@ import {
 const tabs = {
   summary: "Resumen",
   movements: "Movimientos",
+  debts: "Deudas",
   plans: "Recurrentes",
   accounts: "Cuentas y metas",
   categories: "Presupuesto",
@@ -388,6 +392,9 @@ export function Money({
   explore,
   post,
   refresh,
+  owe,
+  pay,
+  undo,
 }: {
   data: Data;
   tab: MoneyTab;
@@ -401,6 +408,9 @@ export function Money({
   explore: (id: string) => void;
   post: () => void;
   refresh: () => void;
+  owe: (d: DebtState) => void;
+  pay: (body: Record<string, unknown>) => void;
+  undo: (m: Movement) => void;
 }) {
   const now = today(),
     current = now.slice(0, 7);
@@ -428,6 +438,34 @@ export function Money({
       cents={m.cents}
       open={() => compose({ kind: "movements", item: m })}
     />
+  );
+  // The usual actions stay next to the content instead of only in the header.
+  const actions = (
+    <div className="actions">
+      {(
+        [
+          ["expense", "Gasto"],
+          ["income", "Ingreso"],
+          ["transfer", "Transferir"],
+        ] as const
+      ).map(([kind, label]) => {
+        const Icon = icons[kind];
+        return (
+          <button
+            key={kind}
+            className={kind === "expense" ? "primary" : undefined}
+            onClick={() => compose({ kind: "movements", preset: { kind } })}
+          >
+            <Icon />
+            {label}
+          </button>
+        );
+      })}
+      <button onClick={() => go("debts")}>
+        <HandCoins />
+        Pagar deuda
+      </button>
+    </div>
   );
   const picker = (
     <div className="line switcher">
@@ -484,6 +522,7 @@ export function Money({
     const net = data.accounts.reduce((n, a) => n + (total.get(a.id) ?? 0), 0);
     return (
       <>
+        {actions}
         <Pending data={data} settle={settle} busy={busy} />
         {picker}
         <div className="stats">
@@ -513,7 +552,7 @@ export function Money({
               <span className="figure">{money(plan.end)}</span>
               <p className="lead">
                 Lo disponible hoy, más {money(plan.income)} por entrar y menos{" "}
-                {money(plan.expense)} por salir según tus recurrentes.
+                {money(plan.expense)} por salir según tus recurrentes y deudas.
               </p>
               {next.map(({ plan: p, day }) => (
                 <Row
@@ -598,6 +637,7 @@ export function Money({
     );
     return (
       <>
+        {actions}
         <div className="line heading">
           {picker}
           <button onClick={() => open("")}>
@@ -812,7 +852,8 @@ export function Money({
                       kind: "transfer",
                       target: a.id,
                       account: data.accounts.find(
-                        (x) => x.id !== a.id && x.state === "active",
+                        (x) =>
+                          x.id !== a.id && x.state === "active" && !isDebt(x),
                       )?.id,
                     },
                   })
@@ -829,7 +870,9 @@ export function Money({
         </div>
       );
     };
-    const closed = data.accounts.filter((a) => a.state === "archived");
+    const closed = data.accounts.filter(
+      (a) => a.state === "archived" && !isDebt(a),
+    );
     return (
       <>
         <div className="line switcher">
@@ -847,7 +890,9 @@ export function Money({
           </button>
         </div>
         <div className="cards">
-          {data.accounts.filter((a) => a.state === "active").map(card)}
+          {data.accounts
+            .filter((a) => a.state === "active" && !isDebt(a))
+            .map(card)}
         </div>
         {closed.length > 0 && (
           <details>
@@ -948,11 +993,36 @@ export function Money({
       </>
     );
   }
-  const content = { summary, movements, plans, accounts, categories, ledger };
-  if (!data.accounts.length && tab !== "ledger")
+  const debts = () => (
+    <Debts
+      data={data}
+      busy={busy}
+      edit={owe}
+      compose={compose}
+      pay={pay}
+      undo={undo}
+      start={() => go("summary")}
+    />
+  );
+  const content = {
+    debts,
+    summary,
+    movements,
+    plans,
+    accounts,
+    categories,
+    ledger,
+  };
+  // Debts can be noted before the guided start.
+  const fresh = data.accounts.every(isDebt);
+  if (fresh && tab !== "ledger" && tab !== "debts")
     return (
       <>
         <Start data={data} begin={begin} busy={busy} />
+        <button onClick={() => go("debts")}>
+          <HandCoins />
+          Anotar mis deudas
+        </button>
         {data.journal.length > 0 && (
           <button onClick={() => go("ledger")}>
             <Landmark />

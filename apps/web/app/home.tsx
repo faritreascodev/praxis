@@ -21,7 +21,7 @@ import {
   timeBetween,
 } from "./metrics";
 import { Meter } from "./goals";
-import { flowOf, forecast, inMonth } from "./finance";
+import { debtOf, flowOf, forecast, inMonth, isDebt } from "./finance";
 import { money } from "./ledger";
 import { DayToggle, type ToggleHabit } from "./habits";
 
@@ -91,6 +91,9 @@ export function Home({
   const passed = daysBetween(year + "-01-01", now) + 1;
   const cash = forecast(data, now),
     flow = flowOf(inMonth(data.movements, now.slice(0, 7)));
+  const owes = data.accounts
+    .filter((a) => a.kind === "loan" && a.state === "active")
+    .reduce((n, a) => n + debtOf(data, a).left, 0);
   const item = (id: string, kind: string, title: string, text: ReactNode) => (
     <button
       className="stack"
@@ -211,17 +214,19 @@ export function Home({
         <small>La semana pasada, {duration(sum(last))}</small>
       </button>
     ),
-    money: data.accounts.length ? (
-      <button className="stack" onClick={() => go("money")}>
-        <span className="figure">{money(cash.available)}</span>
-        <small>
-          Este mes entró {money(flow.income)} y salió {money(flow.expense)}
-        </small>
-        <small>A fin de mes, {money(cash.end)}</small>
-      </button>
-    ) : (
-      none("Aún no registras tu dinero.", "money", "Empezar")
-    ),
+    money:
+      data.accounts.some((a) => !isDebt(a)) || owes > 0 ? (
+        <button className="stack" onClick={() => go("money")}>
+          <span className="figure">{money(cash.available)}</span>
+          <small>
+            Este mes entró {money(flow.income)} y salió {money(flow.expense)}
+          </small>
+          <small>A fin de mes, {money(cash.end)}</small>
+          {owes > 0 && <small>Debes {money(owes)}</small>}
+        </button>
+      ) : (
+        none("Aún no registras tu dinero.", "money", "Empezar")
+      ),
   };
   return (
     <>
