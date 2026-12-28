@@ -16,7 +16,7 @@ Las series automáticas se registran al abrir el espacio, sin un proceso en segu
 
 ## Límites
 
-- Solo USD. La fecha del servidor usa la zona America/Guayaquil.
+- Solo USD. La fecha del servidor usa la zona America/Guayaquil. Desde un dispositivo en otra zona, un pago automático puede aparecer unas horas antes o después.
 - El límite de una categoría es mensual y se aplica también a los meses anteriores.
 - No se ajustan los pagos que caen en feriado o fin de semana, ni se calculan intereses.
 - Los movimientos no aparecen en el grafo ni en la búsqueda avanzada, para no saturarlos. Se buscan en su pestaña y en la paleta.

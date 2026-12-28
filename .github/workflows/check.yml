@@ -3,6 +3,9 @@ on: [push, pull_request]
 jobs:
   verify:
     runs-on: ubuntu-latest
+    env:
+      # The product works with the civil date of Ecuador. The browser must agree with the server.
+      TZ: America/Guayaquil
     services:
       postgres:
         image: postgres:17
