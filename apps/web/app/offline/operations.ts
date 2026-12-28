@@ -1,0 +1,186 @@
+import type { Data, Note, Task, Block, Entry } from "../model";
+import type { Position } from "../positions";
+import { markdown } from "../../../../packages/shared/markdown.ts";
+export type Payload = Record<string, unknown>;
+export type Change = {
+  key: string;
+  id: string;
+  path: string;
+  method: string;
+  body: Payload;
+  expected?: number;
+  time: string;
+  previous?: string | null;
+};
+export type Conflict = { change: Change; remote?: Payload; code: number };
+export type Local = {
+  data: Data;
+  positions: Position[];
+  queue: Change[];
+  blocked?: Conflict;
+  confirmed: number;
+};
+export const collections = [
+  "tasks",
+  "projects",
+  "events",
+  "notes",
+  "journal",
+] as const;
+export function find(
+  data: Data,
+  path: string,
+  id: string,
+): Payload | undefined {
+  const kind = collections.find((k) => k === path.split("/")[0]);
+  return kind ? data[kind].find((v) => v.id === id) : undefined;
+}
+export function pair(c: Change) {
+  const [, a, b] = c.path.split("/");
+  return [String(c.body.source || a), String(c.body.target || b)].sort();
+}
+export function relation(data: Data, c: Change) {
+  const [a, b] = pair(c);
+  return data.connections.find((r) => r.source === a && r.target === b);
+}
+export function operation(
+  data: Data,
+  path: string,
+  method: string,
+  body: Payload,
+  expected?: number,
+): Change {
+  const [kind, target] = path.split("/");
+  const key = String(body.requestId || crypto.randomUUID());
+  const id = method === "POST" ? key : target || key;
+  const change: Change = {
+    key,
+    id,
+    path,
+    method,
+    body,
+    time: new Date().toISOString(),
+  };
+  if (method === "PUT" && ["tasks", "events", "notes"].includes(kind))
+    change.expected = Number(
+      body.revision ?? expected ?? find(data, path, id)?.revision ?? 1,
+    );
+  if (kind === "connections")
+    change.previous = relation(data, change)?.label ?? null;
+  return change;
+}
+export function headers(owner: string, c: Change) {
+  const h: Record<string, string> = {
+    "Content-Type": "application/json",
+    "X-Praxis-Owner": owner,
+    "X-Praxis-Op": c.key,
+  };
+  if (c.method === "POST") h["X-Praxis-Id"] = c.id;
+  if (c.expected) h["X-Praxis-Revision"] = String(c.expected);
+  if (c.path.startsWith("connections"))
+    h["X-Praxis-Link"] = encodeURIComponent(JSON.stringify(c.previous ?? null));
+  return h;
+}
+// Rebuild the local workspace in dependency order, without changing the wire payload.
+export function apply(local: Local, c: Change) {
+  const { id, body: b } = c,
+    d = local.data;
+  const kind = c.path.split("/")[0];
+  const row = { ...b, id, revision: (c.expected || 0) + 1 };
+  const without = <T extends { id?: string }>(list: T[]) =>
+    list.filter((r) => r.id !== id);
+  switch (kind) {
+    case "projects":
+      d.projects = [...without(d.projects), { id, name: String(b.name) }];
+      break;
+    case "tasks":
+      d.tasks = [row as Task, ...without(d.tasks)];
+      break;
+    case "events":
+      d.events = [row as Block, ...without(d.events)].sort((a, b) =>
+        (a.day + a.starts).localeCompare(b.day + b.starts),
+      );
+      break;
+    case "journal":
+      d.journal = [{ ...b, id } as Entry, ...without(d.journal)];
+      break;
+    case "notes": {
+      const note = { ...row, updated: c.time } as Note;
+      if (note.blocks) note.body = markdown(note.blocks);
+      d.notes = [note, ...without(d.notes)].sort(
+        (a, b) => Number(b.pinned) - Number(a.pinned),
+      );
+      return note;
+    }
+    case "connections": {
+      const [source, target] = pair(c);
+      const edge = relation(d, c);
+      d.connections = d.connections.filter((e) => e !== edge);
+      if (c.method !== "DELETE")
+        d.connections.push({ source, target, label: String(b.label) });
+      break;
+    }
+    case "graph": {
+      const positions = new Map(local.positions.map((p) => [p.id, p]));
+      for (const p of b as unknown as Position[]) positions.set(p.id, p);
+      local.positions = Array.from(positions.values());
+      break;
+    }
+    default:
+      throw Error("Esta operación necesita conexión.");
+  }
+  return { id, revision: row.revision };
+}
+export function rebuild(local: Local, remote: Data) {
+  local.data = remote;
+  for (const item of local.queue) apply(local, item);
+}
+export type Choice = "server" | "mine" | "copy" | "rename";
+export function resolveConflict(local: Local, choice: Choice, name = "") {
+  const issue = local.blocked;
+  if (!issue || local.queue[0]?.key !== issue.change.key)
+    throw Error("El conflicto ha cambiado.");
+  const { change: c, remote } = issue;
+  const kind = c.path.split("/")[0];
+  const matches = (x: Change) =>
+    kind === "connections"
+      ? x.path.startsWith("connections") && pair(x).join() === pair(c).join()
+      : x.id === c.id && x.path.split("/")[0] === kind;
+  const edits = local.queue.filter(matches);
+  const latest = edits[edits.length - 1];
+  const rest = local.queue.filter((x) => !matches(x));
+  if (choice === "server") {
+    if (
+      !remote &&
+      c.method === "POST" &&
+      rest.some((x) => JSON.stringify(x.body).includes(c.id))
+    )
+      throw Error(
+        "Hay registros que dependen de este elemento. Cambia su nombre.",
+      );
+    local.queue = rest;
+  } else if (choice === "rename") {
+    if (!name.trim()) throw Error("Escribe otro nombre.");
+    local.queue[0] = { ...c, body: { name: name.trim() } };
+  } else {
+    const copy = choice === "copy";
+    const key = crypto.randomUUID();
+    const next: Change = { ...latest, key, body: { ...latest.body } };
+    if (copy) {
+      next.method = "POST";
+      next.path = kind;
+      next.id = key;
+      delete next.expected;
+      next.body.title = String(next.body.title).slice(0, 230) + " (copia)";
+      delete next.body.revision;
+    } else if (kind === "connections")
+      next.previous = remote ? String(remote.label) : null;
+    else next.expected = Number(remote?.revision);
+    if (kind === "notes") {
+      next.body.requestId = key;
+      if (!copy) next.body.revision = next.expected;
+    }
+    local.queue = [next, ...rest];
+  }
+  delete local.blocked;
+}
