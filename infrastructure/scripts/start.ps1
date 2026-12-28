@@ -1,3 +1,5 @@
+# Con -Origen se abre también desde otros dispositivos por esa dirección HTTPS.
+param([ValidatePattern('^https://[a-z0-9.-]+(:\d+)?$')][string]$Origen)
 $ErrorActionPreference = 'Stop'
 Set-Location (Join-Path $PSScriptRoot '../..')
 if (!(Test-Path 'node_modules')) {
@@ -17,5 +19,10 @@ if (!(Test-Path 'apps/api/.data/.configured') -and !$env:DATABASE_URL) {
     $password.Dispose()
   }
 }
-pnpm.cmd dev
+if ($Origen) {
+  $env:ORIGIN = "http://localhost:3100,$Origen"
+  pnpm.cmd start
+} else {
+  pnpm.cmd dev
+}
 

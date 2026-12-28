@@ -2,7 +2,9 @@
 ```mermaid
 flowchart LR
  Web[Next.js] -->|proxy /api/v1| API[Express]
- Flutter[Futuro cliente] -.-> API
+ Movil[PWA en el móvil] -->|proxy /api/v1| API
+ API -.->|SSE con la versión| Web
+ API -.->|SSE con la versión| Movil
  API --> Auth
  API --> Trabajo
  Auth --> PostgreSQL

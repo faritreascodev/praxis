@@ -47,3 +47,19 @@
 - El sueldo que aparece en el extracto resuelve su fecha recurrente y no se registra dos veces.
 - Cambiar la categoría de un comercio la aplica a sus otras líneas sin tocar lo ya decidido.
 - Si el extracto trae saldo, se compara con el de PRAXIS. El saldo inicial solo cambia con la casilla marcada.
+
+## Deudas
+
+- Se anota a quién se debe, cuánto, en cuántas cuotas y desde cuándo. También lo que otros deben.
+- Marcar una cuota descuenta el dinero de la cuenta elegida y reduce la deuda. Desmarcarla lo revierte.
+- Dos dispositivos que marcan la misma cuota dejan un solo pago, también si uno estaba sin red.
+- Un abono reduce lo que falta. Una deuda pagada pasa a Saldadas.
+- Las cuotas próximas y atrasadas aparecen en Inicio, Próximamente y la previsión de fin de mes.
+
+## Varios dispositivos
+
+- Un cambio aparece en otro dispositivo abierto sin recargar.
+- Si dos dispositivos editan lo mismo, el segundo recibe un aviso y no borra el primero.
+- Desde Datos y ajustes se cierra la sesión de otro dispositivo.
+- En el móvil, crear, Inicio, Mi día y Dinero están en la barra inferior, y Guardar queda siempre visible.
+- Los controles táctiles miden al menos 44 píxeles de alto.

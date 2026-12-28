@@ -98,3 +98,9 @@ La clave de espacio, recurrente y fecha impide registrar dos veces el mismo pago
 ## Migración 014
 
 Reemplaza post_due. Antes de registrar pagos, adelanta settled en las series cuya siguiente fecha ya tiene un movimiento importado. No cambia tablas ni datos.
+
+## Migraciones 015 y 016
+
+015 añade a accounts la persona, las cuotas y el ritmo, y a movements la deuda y la cuota que paga. La clave de espacio, deuda y cuota impide pagar dos veces.
+
+016 añade version a spaces, con disparadores por sentencia en las tablas del espacio, y a sessions un identificador público, el nombre del dispositivo, el último uso y si se recuerda. El token nunca sale de la base. Ver [ADR 007](../adr/007-debts-and-devices.md).

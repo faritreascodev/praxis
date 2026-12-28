@@ -11,6 +11,8 @@ Espacio personal en español para conectar objetivos, trabajo, aprendizaje, háb
 - **Objetivos** por año con resultados clave. El avance sale de las mediciones, no de las tareas cerradas.
 - **Aprendizaje** con biblioteca, importación CSV con vista previa y competencias. Terminar un curso no sube el nivel. Lo hace la evidencia.
 - **Dinero** registra tu sueldo en su fecha, tus gastos, tarjetas, deudas y metas de ahorro. Muestra lo disponible, lo que queda de cada presupuesto y la previsión de fin de mes. Importa el extracto CSV del banco, sugiere categorías y no repite lo que ya anotaste.
+- **Deudas** guarda lo que debes y lo que te deben. Marcas cada cuota al pagarla y ves lo que falta.
+- **Varios dispositivos** ven los cambios al momento. Desde Ajustes puedes cerrar la sesión de cualquiera.
 - **Enfoque** mide sesiones sin solapes. **Hábitos** y **Revisiones** cierran la semana.
 - **Modo offline** permite trabajar sin red y resolver conflictos al volver.
 - **Datos y ajustes** contiene la papelera, la copia, la importación y el cambio de contraseña.
@@ -54,6 +56,7 @@ El grafo guarda las posiciones al soltar cada nodo. **Redistribuir** afecta solo
 | ↑ ↓, Enter, Esc | Navegar, abrir y cerrar la paleta |
 | T, N, E, P, A | Crear tarea, nota, evento, proyecto o movimiento de dinero |
 | 1–8 | Mi día, bandeja, tareas, notas, calendario, dinero, grafo y búsqueda |
+| C, D | Abrir el menú Crear y anotar una deuda |
 | H, U | Inicio y Próximamente |
 | O, R, L | Objetivos, hábitos y aprendizaje |
 | F, V | Enfoque y revisiones |
@@ -73,11 +76,30 @@ Con Node 24 LTS, pnpm 12.4.2 y PowerShell, desde la raíz ejecutar
 
 En el primer arranque indica tu correo y contraseña de 12 a 128 caracteres. Abre http://localhost:3100 usando ese nombre de host exacto. Para detener usa Ctrl+C. Repite el comando para volver. El script usa PGlite en apps/api/.data y deja allí un marcador de configuración. Una sola instancia. Con la aplicación detenida copia toda esa carpeta a un destino privado para conservar una copia. La copia de **Datos y ajustes** contiene todos los módulos, las versiones y las posiciones, y se puede volver a importar. No incluye la cuenta ni la papelera. Para conservarlas usa una copia completa de la carpeta.
 
+## Abrirla en el móvil
+El teléfono necesita una dirección HTTPS que llegue a este equipo. Una opción privada y sin abrir puertos es [Tailscale](https://tailscale.com/kb/1312/serve), instalado en el equipo y en el teléfono con la misma cuenta. Este recorrido aún no se ha comprobado en un teléfono real.
+
+1. En el equipo, publica la web dentro de tu red privada. El comando muestra la dirección.
+
+```powershell
+tailscale serve --bg 3100
+```
+
+2. Arranca PRAXIS con esa dirección.
+
+```powershell
+.\infrastructure\scripts\start.ps1 -Origen https://equipo.red.ts.net
+```
+
+3. Ábrela en el teléfono, entra marcando **Mantener la sesión** y usa **Instalar** o **Añadir a pantalla de inicio**. Activa el **Modo offline** para trabajar cuando el equipo esté apagado. Los cambios se envían cuando vuelve.
+
+No uses Tailscale Funnel ni abras el puerto en el router, porque harían pública la aplicación.
+
 ## Otras plataformas
 Ejecuta pnpm install --frozen-lockfile. Con ADMIN_EMAIL y ADMIN_PASSWORD temporales en el entorno ejecuta pnpm --filter api run setup una vez antes de iniciar el servidor. Retira esas variables y ejecuta pnpm dev, o pnpm start para la versión de producción que admite instalación y modo offline. La API escucha en 127.0.0.1 puerto 4100. Si defines DATABASE_URL en ambos procesos se usa PostgreSQL. Las migraciones se aplican al abrir la conexión.
 
 ## Verificación
-Con los puertos 3100 y 4111 libres ejecuta
+Con los puertos 3100, 4100 y 4111 libres ejecuta los comandos siguientes. WEB_PORT cambia el primero si la aplicación está en uso.
 
 ```sh
 pnpm check
@@ -91,7 +113,7 @@ pnpm --filter web exec playwright test --config playwright.pwa.config.ts
 Con Edge instalado puedes omitir la instalación de Chromium definiendo BROWSER_CHANNEL=msedge. El test usa su propia base efímera. Para formatear usa pnpm exec prettier --write apps.
 
 ## Servidor privado de prueba
-Copia .env.example a .env y asigna dos secretos distintos, aleatorios y hexadecimales de al menos 32 bytes y ORIGIN igual al origen HTTPS sin barra final. El archivo .env lo lee Compose. El rol se crea solo en un volumen nuevo.
+Copia .env.example a .env y asigna dos secretos distintos, aleatorios y hexadecimales de al menos 32 bytes y ORIGIN igual al origen HTTPS sin barra final. Admite varios separados por comas. El archivo .env lo lee Compose. El rol se crea solo en un volumen nuevo.
 
 ```sh
 docker compose config -q

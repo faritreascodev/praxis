@@ -59,3 +59,13 @@ DELETE /accounts/{id} responde 409 si la cuenta tiene movimientos o recurrentes.
 ## Ampliación 014
 
 La importación de extractos usa POST /import con movements. Cada movimiento puede llevar plan y occurrence para indicar qué fecha de un recurrente cubre. El siguiente GET /workspace da esa fecha por resuelta, también en series con confirmación o en pausa. Un id repetido se ignora y no cuenta en added.
+
+## Ampliación 015 y 016
+
+accounts admite party, installments y repeat. Las cuotas exigen tipo loan o receivable, due y un opening positivo. movements admite debt e installment, siempre juntos y solo en transferencias que entran o salen de esa deuda. Un segundo pago de la misma cuota responde 409.
+
+GET /workspace incluye version y un ETag. Con If-None-Match y la misma versión responde 304. GET /changes es un flujo SSE con {version, by}. by repite la cabecera X-Praxis-Client de quien hizo el cambio y falta en la primera notificación. No incluye contenido.
+
+POST /login admite remember con valor on, que mantiene la sesión hasta 30 días sin uso. Se permiten 8 intentos por cuenta y minuto. GET /sessions lista los dispositivos y DELETE /sessions/{id} cierra uno. Un flujo abierto con esa sesión termina en menos de 20 segundos.
+
+ORIGIN admite varias direcciones separadas por comas.

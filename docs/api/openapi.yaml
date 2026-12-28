@@ -1,5 +1,5 @@
 openapi: 3.1.0
-info: { title: PRAXIS, version: 0.5.0 }
+info: { title: PRAXIS, version: 0.6.0 }
 servers: [{ url: /api/v1 }]
 security: [{ session: [] }]
 paths:
@@ -16,6 +16,11 @@ paths:
               properties:
                 email: { type: string, format: email }
                 password: { type: string, minLength: 12, maxLength: 128 }
+                remember:
+                  {
+                    enum: ["on"],
+                    description: Mantiene la sesión hasta 30 días sin uso,
+                  }
       responses:
         "204": { description: Sesión iniciada }
         "401": { description: Acceso denegado }
@@ -26,7 +31,37 @@ paths:
   /workspace:
     get:
       responses:
-        "200": { description: Espacio completo con todos los módulos }
+        "200": { description: "Espacio completo, con version y ETag" }
+        "304": { description: La versión de If-None-Match es la actual }
+  /changes:
+    get:
+      summary: Avisos en vivo de la versión del espacio
+      responses:
+        "200":
+          description: Flujo SSE sin contenido del espacio
+          content:
+            text/event-stream:
+              schema: { type: string }
+  /sessions:
+    get:
+      summary: Dispositivos con sesión
+      responses:
+        "200":
+          {
+            description: "Lista con id, label, created, seen, lasting y current",
+          }
+  /sessions/{id}:
+    delete:
+      parameters:
+        - {
+            name: id,
+            in: path,
+            required: true,
+            schema: { type: string, format: uuid },
+          }
+      responses:
+        "204": { description: Sesión cerrada }
+        "404": { description: Sesión no disponible }
   /projects:
     post:
       requestBody: { $ref: "#/components/requestBodies/Project" }
@@ -1046,6 +1081,22 @@ components:
             additionalProperties: false
             required: [title, kind]
             properties:
+              party: { type: string, maxLength: 160, default: "" }
+              installments:
+                { type: [integer, "null"], minimum: 1, maximum: 600 }
+              repeat:
+                {
+                  enum:
+                    [
+                      weekly,
+                      biweekly,
+                      semimonthly,
+                      monthly,
+                      quarterly,
+                      yearly,
+                      null,
+                    ],
+                }
               title: { type: string, minLength: 1, maxLength: 240 }
               kind:
                 {
@@ -1109,6 +1160,8 @@ components:
             additionalProperties: false
             required: [title, kind, cents, account, day]
             properties:
+              debt: { type: [string, "null"], format: uuid }
+              installment: { type: [integer, "null"], minimum: 1, maximum: 600 }
               title: { type: string, minLength: 1, maxLength: 240 }
               kind: { enum: [expense, income, transfer] }
               cents: { type: integer, minimum: 1, maximum: 2147483647 }
