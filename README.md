@@ -4,6 +4,20 @@
 
 Espacio personal en español para conectar ideas, trabajo, tiempo y contabilidad. Next.js, Express y PostgreSQL en un monorepo TypeScript. Funciona localmente con PGlite y sin servicios de IA.
 
+## Second Brain
+
+![Proyecto de ejemplo con siete vecinos de una nota](docs/product/graph-example.png)
+
+*Captura de una prueba automatizada con datos ficticios.*
+
+- **G** o **7** abre el grafo. Selecciona un nodo o usa la lista «Elemento activo». Filtra por tipo, aísla sus vecinos y abre cualquier registro desde el panel. Arrastra los nodos, amplía con la rueda y recupera el encuadre con Ajustar vista.
+- **Conectar** crea un enlace manual entre dos registros. Elige el destino y escribe el significado del vínculo. Repite la operación para cambiar el nombre. Desvincular mantiene ambos registros intactos. Las flechas se modifican editando el proyecto, el origen de la tarea o las menciones de la nota.
+- **B** u **8** abre la búsqueda avanzada. Combina texto, #etiquetas, proyecto, fechas y tipo. Si eliges Nota puedes acotar por cuaderno o fijadas. Si eliges Tarea puedes filtrar por estado. Busca por ejemplo `"movilidad urbana" OR transporte -borrador`. Usa el botón Grafo del resultado para abrir su entorno.
+- **N** abre el editor. Escribe `/` en un bloque vacío y elige con ↑, ↓ y Enter. Se admiten texto Markdown, encabezados, listas, pendientes, citas y código. Usa Shift + Enter para insertar, Alt + ↑ o ↓ para mover, Ctrl/Cmd + S para guardar. Los pendientes del documento no crean tareas automáticamente.
+
+Los vínculos quedan en PostgreSQL. La distribución visual del grafo es temporal. Se protege el cierre accidental del editor pero no hay autoguardado ni recuperación de versiones. [Decisiones y rendimiento](docs/adr/003-second-brain.md).
+
+
 ## De una idea a una tarea
 
 1. Pulsa **N** y escribe una nota en Markdown. Elige un cuaderno y añade una etiqueta como #lectura en el texto.
@@ -59,6 +73,7 @@ docker compose exec -e ADMIN_EMAIL -e ADMIN_PASSWORD api pnpm --filter api run s
 ```
 
 En la última orden inyecta las dos variables de cuenta desde el entorno del operador y retíralas después. Publica únicamente web mediante un proxy TLS hacia 127.0.0.1:3100 en el host. Si Traefik está en la red Compose usa web:3100. API_INTERNAL se fija en compilación para los rewrites. HOST_API controla la escucha interna de Express. Comprueba docker compose ps y los health checks. Para detener sin borrar datos usa docker compose down. No publicar antes de verificar el despliegue y la recuperación.
+
 
 
 

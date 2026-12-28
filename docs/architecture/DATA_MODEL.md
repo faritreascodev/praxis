@@ -26,3 +26,19 @@ erDiagram
 ```
 
 Las referencias incluyen el espacio. El diario fija un único importe para las dos cuentas. Ver [ADR 002](../adr/002-connected-workspace.md).
+
+## Migraciones 003–005
+
+```mermaid
+erDiagram
+ spaces ||--o{ resources : delimita
+ resources ||--o{ connections : origen
+ resources ||--o{ connections : destino
+ notes {
+   uuid id PK
+   jsonb blocks
+   text body
+ }
+```
+
+Una identidad corresponde exactamente a un proyecto, tarea, nota, evento o asiento. Las FK generadas y el registro tras la inserción mantienen el ámbito. La vista search_documents reúne texto y filtros. El orden del array blocks corresponde al orden de lectura. Ver [ADR 003](../adr/003-second-brain.md).
