@@ -1,0 +1,35 @@
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?required}
+      POSTGRES_DB: praxis
+      APP_PASSWORD: ${APP_PASSWORD:?required}
+    volumes:
+      - ./infrastructure/docker/roles.sql:/docker-entrypoint-initdb.d/roles.sql:ro
+      - data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL","pg_isready -U postgres -d praxis"]
+      interval: 5s
+      retries: 12
+  api:
+    build: .
+    command: ["pnpm","--filter","api","dev"]
+    environment:
+      HOST_API: 0.0.0.0
+      ORIGIN: ${ORIGIN:?required}
+      DATABASE_URL: postgres://praxis_app:${APP_PASSWORD}@db/praxis
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD","node","-e","fetch('http://127.0.0.1:4100/health').then(r=>process.exit(r.ok?0:1))"]
+  web:
+    build: .
+    ports: ["127.0.0.1:3100:3100"]
+    depends_on:
+      api:
+        condition: service_healthy
+volumes:
+  data: {}
+

@@ -1,0 +1,71 @@
+openapi: 3.1.0
+info: {title: PRAXIS, version: 0.1.0}
+servers: [{url: /api/v1}]
+security: [{session: []}]
+paths:
+  /login:
+    post:
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: {type: string, format: email}
+                password: {type: string, minLength: 12, maxLength: 128}
+      responses:
+        '204': {description: Sesión iniciada}
+        '401': {description: Acceso denegado}
+  /logout:
+    post:
+      responses:
+        '204': {description: Sesión revocada}
+  /workspace:
+    get:
+      responses:
+        '200': {description: Tareas y proyectos}
+  /projects:
+    post:
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: {type: string, minLength: 1, maxLength: 80}
+      responses:
+        '201': {description: Proyecto creado}
+  /tasks:
+    post:
+      requestBody: {$ref: '#/components/requestBodies/Task'}
+      responses:
+        '201': {description: Tarea creada}
+  /tasks/{id}:
+    put:
+      parameters:
+        - {in: path, name: id, required: true, schema: {type: string, format: uuid}}
+      requestBody: {$ref: '#/components/requestBodies/Task'}
+      responses:
+        '200': {description: Tarea actualizada}
+components:
+  securitySchemes:
+    session: {type: apiKey, in: cookie, name: sid}
+  requestBodies:
+    Task:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required: [title, state, day, project]
+            properties:
+              title: {type: string, minLength: 1, maxLength: 240}
+              state: {enum: [inbox, todo, doing, done]}
+              day: {type: [string, 'null'], format: date}
+              project: {type: [string, 'null'], format: uuid}

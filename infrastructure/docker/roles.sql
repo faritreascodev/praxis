@@ -1,0 +1,4 @@
+\getenv app_password APP_PASSWORD
+CREATE ROLE praxis_app LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE PASSWORD :'app_password';
+GRANT CONNECT ON DATABASE praxis TO praxis_app;
+GRANT USAGE, CREATE ON SCHEMA public TO praxis_app;

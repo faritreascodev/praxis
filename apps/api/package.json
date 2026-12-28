@@ -1,0 +1,29 @@
+{
+  "name": "api",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx src/main.ts",
+    "check": "tsc --noEmit",
+    "test": "tsx --test src/test.ts",
+    "setup": "tsx src/setup.ts"
+  },
+  "dependencies": {
+    "express": "latest",
+    "pg": "latest",
+    "@electric-sql/pglite": "latest",
+    "@node-rs/argon2": "latest",
+    "zod": "latest",
+    "helmet": "latest",
+    "express-rate-limit": "latest",
+    "cookie-parser": "latest",
+    "supertest": "latest",
+    "@types/supertest": "latest",
+    "@types/express": "latest",
+    "@types/pg": "latest",
+    "@types/cookie-parser": "latest",
+    "@types/node": "latest",
+    "tsx": "latest",
+    "typescript": "latest"
+  }
+}
