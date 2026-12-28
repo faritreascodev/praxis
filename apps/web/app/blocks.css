@@ -1,0 +1,79 @@
+.editor:has(.blocks) {
+  width: min(740px, 96vw);
+}
+.blocks > .line {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.blocks button,
+.blocks select {
+  font-size: 13px;
+}
+.piece {
+  margin: 12px 0;
+  padding: 8px;
+  border-radius: 11px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+}
+.piece:focus-within {
+  border-color: #928ae5;
+  box-shadow: 0 0 0 3px #928ae51a;
+}
+.piece .line {
+  gap: 4px;
+}
+.piece button {
+  padding: 6px;
+  color: var(--muted);
+}
+.piece button:disabled {
+  opacity: 0.28;
+}
+.piece span {
+  cursor: grab;
+  display: flex;
+  color: var(--muted);
+}
+.piece select {
+  width: auto;
+  max-width: 46%;
+  padding: 5px;
+  border: none;
+  margin: 0 auto 0 0;
+  background: var(--soft);
+}
+.piece textarea {
+  height: auto;
+  field-sizing: content;
+  min-width: 0;
+  min-height: 62px;
+  max-height: 38vh;
+  background: transparent;
+  border: 0;
+  padding: 5px 8px;
+  outline: none;
+}
+.piece.heading textarea {
+  font-size: 21px;
+  font-weight: 650;
+}
+.piece.code textarea {
+  background: var(--soft);
+  font: 14px/1.6 monospace;
+}
+.piece.quote textarea {
+  border-left: 3px solid var(--accent);
+  border-radius: 0;
+}
+.piece input:checked + textarea {
+  text-decoration: line-through;
+  color: var(--muted);
+}
+.slash {
+  flex-wrap: wrap;
+}
+.editor form > .primary {
+  position: sticky;
+  bottom: 0;
+}

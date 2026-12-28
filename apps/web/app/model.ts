@@ -17,6 +17,7 @@ export type Task = {
 type RecordBase = { id: string; title: string; project: string | null };
 export type Note = RecordBase & {
   body: string;
+  blocks?: import("./blocks").ContentBlock[] | null;
   notebook: string;
   pinned: boolean;
   links: string[];

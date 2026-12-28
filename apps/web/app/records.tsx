@@ -1,3 +1,4 @@
+import { Blocks } from "./blocks";
 import { useEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
 import { Data, today, Note, Block, Entry } from "./model";
@@ -45,6 +46,12 @@ export function EditorModal({
   return (
     <dialog className="editor" ref={ref} onCancel={close}>
       <form
+        onKeyDown={(e) => {
+          if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s") {
+            e.preventDefault();
+            if (!busy) e.currentTarget.requestSubmit();
+          }
+        }}
         onSubmit={(e) => {
           e.preventDefault();
           const values = new FormData(e.currentTarget);
@@ -55,6 +62,7 @@ export function EditorModal({
               kind,
               {
                 ...base,
+                blocks: JSON.parse(String(fields.blocks)),
                 pinned: values.has("pinned"),
                 links: values.getAll("links"),
               },
@@ -96,15 +104,7 @@ export function EditorModal({
         </label>
         {editor.kind === "notes" ? (
           <>
-            <label>
-              Contenido
-              <textarea
-                name="body"
-                placeholder="Usa Markdown, listas y #etiquetas para organizar tus ideas."
-                maxLength={30000}
-                defaultValue={editor.item?.body}
-              />
-            </label>
+            <Blocks note={editor.item} />
             <div className="pair">
               <label>
                 Cuaderno
