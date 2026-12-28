@@ -19,7 +19,7 @@ export async function connect(url = process.env.DATABASE_URL, path = ".data") {
     return result.rows as T[];
   }
   await query("create table if not exists migrations(version int primary key)");
-  for (const version of [1, 2, 3, 4, 5]) {
+  for (const version of [1, 2, 3, 4, 5, 6]) {
     if (
       (
         await query("select version from migrations where version=$1", [
@@ -43,3 +43,4 @@ export async function connect(url = process.env.DATABASE_URL, path = ".data") {
   };
 }
 export type DB = Awaited<ReturnType<typeof connect>>;
+
