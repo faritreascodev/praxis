@@ -1,9 +1,9 @@
-import { useEffect } from "react";
+import { useLayoutEffect } from "react";
 export function useShortcuts(
   enabled: boolean,
   actions: Record<string, () => void>,
 ) {
-  useEffect(() => {
+  useLayoutEffect(() => {
     function keys(e: KeyboardEvent) {
       if (
         !enabled ||

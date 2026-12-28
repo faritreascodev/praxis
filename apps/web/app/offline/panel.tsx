@@ -34,6 +34,7 @@ function Detail({ row, label }: { row?: Payload; label: string }) {
 }
 export function OfflinePanel({ data }: { data: Data }) {
   const state = useConnection();
+  const trigger = useRef<HTMLButtonElement>(null);
   const ref = useRef<HTMLDialogElement>(null);
   const [busy, wait] = useState(false),
     [error, fail] = useState(""),
@@ -86,6 +87,7 @@ export function OfflinePanel({ data }: { data: Data }) {
   return (
     <>
       <button
+        ref={trigger}
         className="syncButton"
         data-warning={!!issue || state.offline}
         aria-label={"Sincronización · " + status}
@@ -102,7 +104,10 @@ export function OfflinePanel({ data }: { data: Data }) {
         ref={ref}
         className="syncPanel"
         aria-labelledby="syncTitle"
-        onClose={() => fail("")}
+        onClose={() => {
+          fail("");
+          trigger.current?.focus();
+        }}
       >
         <div className="line">
           <Icon />
@@ -202,9 +207,7 @@ export function OfflinePanel({ data }: { data: Data }) {
                 <div className="choicesSync">
                   <button
                     className="primary"
-                    disabled={
-                      (state.offline && !navigator.onLine) || state.syncing
-                    }
+                    disabled={state.syncing}
                     onClick={() => sync()}
                   >
                     Sincronizar ahora
