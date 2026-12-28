@@ -99,8 +99,9 @@ export default function Graph({
             <button onClick={() => hide([])}>Restablecer filtros</button>
           )}
           <small>
-            {nodes.length} elementos · {edges.length} conexiones · Arrastra para
-            mover y usa la rueda para ampliar.
+            {nodes.length} {nodes.length === 1 ? "elemento" : "elementos"} ·{" "}
+            {edges.length} {edges.length === 1 ? "conexión" : "conexiones"} ·
+            Arrastra para mover y usa la rueda para ampliar.
           </small>
         </div>
         <div className="inspector">
@@ -142,6 +143,11 @@ export default function Graph({
           </select>
           <div aria-live="polite">
             <h3>{active.title}</h3>
+            {hidden.includes(active.kind) && (
+              <button onClick={() => choose(active)}>
+                Mostrar elemento oculto
+              </button>
+            )}
             <p>{active.detail}</p>
           </div>
           <button className="primary" onClick={() => open(active)}>

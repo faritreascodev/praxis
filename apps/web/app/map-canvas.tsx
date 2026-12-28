@@ -18,6 +18,7 @@ export default function MapCanvas({
 }: Props) {
   const canvas = useRef<HTMLDivElement>(null),
     instance = useRef<Core | null>(null);
+  const positions = useRef(new Map<string, { x: number; y: number }>());
   const callback = useRef(select);
   useEffect(() => {
     callback.current = select;
@@ -52,7 +53,7 @@ export default function MapCanvas({
             "background-color": "data(color)",
             color: dark ? "#f4f5fa" : "#263453",
             "font-size": 12,
-            "font-weight": 550,
+            "font-weight": "normal",
             "text-valign": "bottom",
             "text-margin-y": 8,
             "text-wrap": "wrap",
@@ -112,11 +113,18 @@ export default function MapCanvas({
     cy.on("mouseout", "node", () => {
       if (canvas.current) canvas.current.style.cursor = "grab";
     });
-    arrange(cy);
+    const cache = positions.current;
+    if (nodes.every((p) => cache.has(p.id))) {
+      cy.nodes().positions((n) => cache.get(n.id())!);
+      fit(cy);
+    } else arrange(cy);
     const observer = new ResizeObserver(() => cy.resize());
     observer.observe(canvas.current);
     return () => {
       observer.disconnect();
+      cy.nodes().forEach((n) => {
+        cache.set(n.id(), { ...n.position() });
+      });
       instance.current = null;
       cy.destroy();
     };
