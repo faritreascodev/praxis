@@ -173,6 +173,28 @@ test("persistencia, planificación, aislamiento y cierre", async () => {
       .get(search)
       .query({ from: "2027-04-30", to: ev.day })
       .expect(400);
+    const structured = {
+      ...n,
+      blocks: [
+        { type: "heading", text: "Diseño" },
+        { type: "check", checked: true, text: "Leer" },
+      ],
+    };
+    await alice
+      .put(base + "notes/" + second)
+      .set(origin)
+      .send(structured)
+      .expect(200);
+    const saved = (await alice.get(base + "workspace")).body.notes.find(
+      (x: { id: string }) => x.id === second,
+    );
+    assert.equal(saved.body, "## Diseño\n\n☑ Leer");
+    assert.deepEqual(saved.blocks, structured.blocks);
+    await alice
+      .put(base + "notes/" + second)
+      .set(origin)
+      .send({ ...n, blocks: [{ type: "invalid", text: "x" }] })
+      .expect(400);
     const pathEdge = base + "connections";
     const ids = [project, id, first, mine.events[0].id, mine.journal[0].id];
     const pair = { source: first, target: id, label: "Fuente" };

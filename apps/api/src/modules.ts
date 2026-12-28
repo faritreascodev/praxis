@@ -1,3 +1,4 @@
+import { blocks, markdown } from "./blocks.ts";
 import { Router } from "express";
 import { z } from "zod";
 import type { DB } from "./db.ts";
@@ -7,7 +8,8 @@ const base = {
 };
 const note = z.strictObject({
   ...base,
-  body: z.string().max(30000),
+  body: z.string().max(30000).optional(),
+  blocks: blocks.optional(),
   notebook: z.string().trim().min(1).max(60),
   pinned: z.boolean(),
   links: z.array(z.uuid()).max(100),
@@ -36,7 +38,7 @@ const entry = z
 
 export async function readModules({ query }: DB, space: string) {
   const notes = await query(
-    `select id,title,body,notebook,project,pinned,updated,
+    `select id,title,body,blocks,notebook,project,pinned,updated,
 array(select target from note_links l where l.space=n.space and source=n.id) links
 from notes n where space=$1 order by pinned desc,updated desc`,
     [space],
@@ -65,11 +67,17 @@ export function modules({ query }: DB) {
     const create = method === "post";
     const suffix = create ? "" : "/:id";
     r[method]("/notes" + suffix, async (req, res) => {
-      const n = note.parse(req.body);
+      const n = note
+        .refine((v) => v.body !== undefined || !!v.blocks)
+        .parse(req.body);
+      const body = z
+        .string()
+        .max(30000)
+        .parse(n.blocks ? markdown(n.blocks) : n.body);
       const id = create ? crypto.randomUUID() : z.uuid().parse(req.params.id);
       const write = create
-        ? "insert into notes(space,id,title,body,notebook,pinned,project) values($1,$2,$3,$4,$5,$6,$7)"
-        : "update notes set title=$3,body=$4,notebook=$5,pinned=$6,project=$7,updated=now() where space=$1 and id=$2";
+        ? "insert into notes(space,id,title,body,notebook,pinned,project,blocks) values($1,$2,$3,$4,$5,$6,$7,$9::jsonb)"
+        : "update notes set title=$3,body=$4,notebook=$5,pinned=$6,project=$7,blocks=$9::jsonb,updated=now() where space=$1 and id=$2";
       // Replace only changed edges in the same statement as the note.
       const [row] = await query(
         `with saved as (${write} returning space,id),
@@ -80,11 +88,12 @@ select id from saved`,
           res.locals.space,
           id,
           n.title,
-          n.body,
+          body,
           n.notebook,
           n.pinned,
           n.project,
           [...new Set(n.links.filter((x) => x !== id))],
+          n.blocks ? JSON.stringify(n.blocks) : null,
         ],
       );
       if (!row) {
