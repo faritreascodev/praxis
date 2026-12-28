@@ -459,6 +459,33 @@ test("cuentas, movimientos, recurrentes y conservación del historial", async ()
       [[2150, first]],
     );
 
+    // A payment imported from the bank settles its date and is not recorded again.
+    const gym = await a.make("plans", {
+      ...salary,
+      title: "Gimnasio",
+      kind: "expense",
+      category: null,
+      auto: true,
+      day: now,
+      state: "paused",
+    });
+    const imported = {
+      movements: [
+        {
+          ...spend,
+          id: "0f5b2c1e-1111-8abc-8def-0123456789ab",
+          title: "DEB GIMNASIO",
+          plan: gym,
+          occurrence: now,
+        },
+      ],
+    };
+    assert.equal((await a.call("post", "import", 200, imported)).added, 1);
+    assert.equal((await a.call("post", "import", 200, imported)).added, 0);
+    space = await a.space();
+    assert.equal(space.plans.find((p: Row) => p.id === gym).settled, now);
+    assert.equal(space.movements.filter((r: Row) => r.plan === gym).length, 1);
+
     // Accounts with history are archived, not removed.
     await a.call("delete", "accounts/" + bank, 409);
     await a.call("delete", "categories/" + food, 204);
