@@ -1,5 +1,5 @@
 openapi: 3.1.0
-info: { title: PRAXIS, version: 0.2.0 }
+info: { title: PRAXIS, version: 0.3.0 }
 servers: [{ url: /api/v1 }]
 security: [{ session: [] }]
 paths:
@@ -77,9 +77,10 @@ paths:
             required: true,
             schema: { type: string, format: uuid },
           }
-      requestBody: { $ref: "#/components/requestBodies/Note" }
+      requestBody: { $ref: "#/components/requestBodies/NoteUpdate" }
       responses:
-        "200": { description: Registro guardado }
+        "200": { description: Nota con revisión confirmada }
+        "409": { description: Revisión desactualizada }
   /events:
     post:
       requestBody: { $ref: "#/components/requestBodies/Event" }
@@ -186,7 +187,105 @@ paths:
                         kind: { type: string }
                         excerpt: { type: string }
         "400": { description: Filtros inválidos }
+  /notes/{id}/versions:
+    get:
+      parameters:
+        - {
+            name: id,
+            in: path,
+            required: true,
+            schema: { type: string, format: uuid },
+          }
+        - { name: before, in: query, schema: { type: integer, minimum: 1 } }
+      responses:
+        "200":
+          { description: Hasta veinte metadatos en items y un indicador more }
+        "404": { description: Nota no disponible }
+  /notes/{id}/versions/{number}:
+    get:
+      parameters:
+        - {
+            name: id,
+            in: path,
+            required: true,
+            schema: { type: string, format: uuid },
+          }
+        - {
+            name: number,
+            in: path,
+            required: true,
+            schema: { type: integer, minimum: 1 },
+          }
+      responses:
+        "200": { description: Instantánea completa de la nota }
+        "404": { description: Versión no disponible }
+  /notes/{id}/versions/{number}/restore:
+    post:
+      parameters:
+        - {
+            name: id,
+            in: path,
+            required: true,
+            schema: { type: string, format: uuid },
+          }
+        - {
+            name: number,
+            in: path,
+            required: true,
+            schema: { type: integer, minimum: 1 },
+          }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [revision]
+              properties:
+                revision: { type: integer, minimum: 1 }
+                requestId: { type: string, format: uuid }
+      responses:
+        "200": { description: Nueva revisión guardada }
+        "404": { description: Versión o relación no disponible }
+        "409": { description: Revisión desactualizada }
+  /graph/positions:
+    get:
+      responses:
+        "200":
+          description: Posiciones del espacio actual
+          content:
+            application/json:
+              schema:
+                {
+                  type: array,
+                  items: { $ref: "#/components/schemas/Position" },
+                }
+    put:
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: array
+              minItems: 1
+              maxItems: 400
+              items: { $ref: "#/components/schemas/Position" }
+      responses:
+        "204": { description: Lote guardado sin modificar los demás recursos }
+        "400": { description: Coordenada no válida o identificador duplicado }
+        "404": { description: Recurso no disponible }
 components:
+  schemas:
+    Position:
+      type: object
+      additionalProperties: false
+      required: [id, x, y]
+      properties:
+        id: { type: string, format: uuid }
+        x: { type: number, minimum: -10000000, maximum: 10000000 }
+        y: { type: number, minimum: -10000000, maximum: 10000000 }
+
   securitySchemes:
     session: { type: apiKey, in: cookie, name: sid }
   requestBodies:
@@ -215,6 +314,42 @@ components:
             required: [title, project, notebook, pinned, links]
             anyOf: [{ required: [body] }, { required: [blocks] }]
             properties:
+              requestId: { type: string, format: uuid }
+              title: { type: string, minLength: 1, maxLength: 240 }
+              project: { type: [string, "null"], format: uuid }
+              blocks:
+                type: array
+                minItems: 1
+                maxItems: 200
+                items:
+                  type: object
+                  additionalProperties: false
+                  required: [type, text]
+                  properties:
+                    type: { enum: [text, heading, list, quote, code, check] }
+                    text: { type: string, maxLength: 30000 }
+                    checked: { type: boolean }
+              body: { type: string, maxLength: 30000 }
+              notebook: { type: string, minLength: 1, maxLength: 60 }
+              pinned: { type: boolean }
+              links:
+                {
+                  type: array,
+                  maxItems: 100,
+                  items: { type: string, format: uuid },
+                }
+    NoteUpdate:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required: [title, project, notebook, pinned, links, revision]
+            anyOf: [{ required: [body] }, { required: [blocks] }]
+            properties:
+              requestId: { type: string, format: uuid }
+              revision: { type: integer, minimum: 1 }
               title: { type: string, minLength: 1, maxLength: 240 }
               project: { type: [string, "null"], format: uuid }
               blocks:

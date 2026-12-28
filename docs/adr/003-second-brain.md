@@ -8,11 +8,12 @@ Las relaciones de dominio se proyectan al leer los datos. Mover una tarea de pro
 
 ## Editor y recuperación
 
-Los bloques forman un documento ordenado JSONB. La API deriva el Markdown en la misma escritura. Se conserva la lectura de documentos anteriores como un único bloque para evitar reinterpretar su sintaxis. El texto y el Markdown resultante tienen un máximo de 30 000 caracteres cada uno. El aviso de salida no sustituye al historial de versiones ni al guardado automático.
+Los bloques forman un documento ordenado JSONB. La API deriva el Markdown en la misma escritura. Se conserva la lectura de documentos anteriores como un único bloque para evitar reinterpretar su sintaxis. El texto y el Markdown resultante tienen un máximo de 30 000 caracteres cada uno. El autoguardado y las versiones se detallan en ADR 004.
 
 ## Rendimiento
 
 La búsqueda consulta la vista search_documents por espacio. PostgreSQL combina websearch_to_tsquery con coincidencias parciales, sin depender de extensiones externas. La migración 004 añade un índice GIN para el contenido de notas. Las coincidencias parciales y el ranking pueden seguir requiriendo escaneos. Medir con EXPLAIN antes de dimensionar para bibliotecas grandes.
 
-El cliente agrupa vecinos en un Map y carga Cytoscape solo al abrir el grafo. Se usa distribución de fuerzas para conjuntos conectados inferiores a 160 nodos y rejilla para conjuntos mayores o sin relaciones. El usuario puede acotar a vecinos o tipos. Las posiciones se conservan mientras el lienzo siga montado. El espacio completo aún se transfiere al iniciar y después de guardar.
+El cliente agrupa vecinos en un Map y carga Cytoscape solo al abrir el grafo. Se usa distribución de fuerzas para conjuntos conectados inferiores a 160 nodos y rejilla para conjuntos mayores o sin relaciones. El usuario puede acotar a vecinos o tipos. Las posiciones se persisten según ADR 004. El espacio completo aún se transfiere al iniciar y después de guardar.
+
 

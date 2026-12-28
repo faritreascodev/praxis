@@ -42,3 +42,15 @@ erDiagram
 ```
 
 Una identidad corresponde exactamente a un proyecto, tarea, nota, evento o asiento. Las FK generadas y el registro tras la inserción mantienen el ámbito. La vista search_documents reúne texto y filtros. El orden del array blocks corresponde al orden de lectura. Ver [ADR 003](../adr/003-second-brain.md).
+
+## Migraciones 006–007
+
+```mermaid
+erDiagram
+ notes ||--|{ note_versions : conserva
+ resources ||--o| graph_positions : ubica
+ spaces ||--o{ note_versions : delimita
+ spaces ||--o{ graph_positions : delimita
+```
+
+note_versions se identifica por espacio, nota y revisión. La clave única de espacio y request_id permite reintentos. graph_positions se identifica por espacio y recurso. Ambas claves foráneas compuestas impiden cruzar espacios. Ver [ADR 004](../adr/004-revisions-and-layout.md).

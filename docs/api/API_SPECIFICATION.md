@@ -23,3 +23,11 @@ GET /workspace añade connections y notes[].blocks. Los UUID de PUT /connections
 GET /search acepta texto y filtros combinables. Cada página devuelve hasta 25 elementos y more indica si hay una siguiente página. Las fechas son inclusivas. Para notas se utiliza la última edición en UTC. Cuando hay límites temporales se excluyen resultados sin fecha.
 
 Las notas aceptan body o blocks. Si se envían ambos, manda blocks. La API genera el Markdown. Reemplazar una nota enviando únicamente body elimina la estructura de bloques. Los clientes deben conservar blocks cuando los reciben.
+
+## Ampliación 006–007
+
+GET /workspace incluye revision por nota. POST /notes y PUT /notes/{id} devuelven la nota completa. PUT exige la revisión que se editó. Un 409 indica que ha cambiado. Cada envío admite un requestId UUID que se debe reutilizar únicamente al reintentar esa misma operación. Los clientes anteriores deben actualizarse para enviar revision al editar.
+
+GET /notes/{id}/versions admite before como cursor exclusivo. GET /notes/{id}/versions/{number} recupera una versión puntual. POST /notes/{id}/versions/{number}/restore recibe revision actual y opcionalmente requestId. Si el documento cambió, revisar la versión más reciente antes de intentarlo otra vez.
+
+GET /graph/positions devuelve las coordenadas del espacio. PUT recibe un array de 1 a 400 puntos distintos con id, x e y en unidades del grafo. No se eliminan los elementos omitidos. Se rechaza el lote completo si incluye un recurso de otro espacio.
