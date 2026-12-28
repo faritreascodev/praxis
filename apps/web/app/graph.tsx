@@ -174,7 +174,9 @@ export default function Graph({
                 <span>
                   {point.title}
                   <small>
-                    {edge.label} · {kinds[point.kind]}
+                    {edge.label === kinds[point.kind]
+                      ? edge.label
+                      : edge.label + " · " + kinds[point.kind]}
                   </small>
                 </span>
               </button>

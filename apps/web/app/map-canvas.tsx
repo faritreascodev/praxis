@@ -31,7 +31,7 @@ export default function MapCanvas({
         ...nodes.map((p) => ({
           data: {
             id: p.id,
-            name: p.title.length > 24 ? p.title.slice(0, 23) + "…" : p.title,
+            name: p.title.length > 36 ? p.title.slice(0, 35) + "…" : p.title,
             color: colors[p.kind],
           },
         })),
