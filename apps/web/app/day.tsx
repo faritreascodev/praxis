@@ -8,6 +8,7 @@ import {
 import type { Data } from "./model";
 import type { Editor } from "./records";
 import { Agenda } from "./calendar";
+import { addDays, eventsOn, range } from "./dates";
 export function DayRail({
   data,
   date,
@@ -21,7 +22,10 @@ export function DayRail({
   edit: (e: Editor) => void;
   select: (id: string) => void;
 }) {
-  const next = data.events.find((e) => e.day > date);
+  const upcoming = range(addDays(date, 1), 60)
+    .map((day) => ({ day, item: eventsOn(data.events, day)[0] }))
+    .find((x) => x.item);
+  const next = upcoming?.item;
   const inbox = data.tasks.filter((t) => t.state === "inbox").length;
   return (
     <div className="rail">
@@ -36,7 +40,7 @@ export function DayRail({
         </button>
       </div>
       <Agenda data={data} day={date} edit={edit} />
-      {!data.events.some((e) => e.day === date) && (
+      {!eventsOn(data.events, date).length && (
         <button
           className="suggest"
           onClick={() => edit({ kind: "events", day: date })}
@@ -50,7 +54,7 @@ export function DayRail({
           onClick={() => edit({ kind: "events", item: next })}
         >
           <small>
-            Siguiente · {next.day} · {next.starts}
+            Siguiente · {upcoming!.day} · {next.starts}
           </small>
           {next.title}
         </button>

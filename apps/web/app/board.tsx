@@ -1,5 +1,13 @@
-import { Check, Circle, CalendarDays } from "lucide-react";
-import { states, State, Task, Data } from "./model";
+import {
+  Check,
+  Circle,
+  CalendarDays,
+  Flag,
+  ListChecks,
+  Repeat2,
+} from "lucide-react";
+import { states, State, Task, Data, today } from "./model";
+import { show } from "./dates";
 export default function Board({
   tasks,
   projects,
@@ -31,8 +39,21 @@ export default function Board({
         <button className="detail" onClick={() => edit(t)}>
           <span className={t.state}>{t.title}</span>
           <small>
-            {projects.find((p) => p.id === t.project)?.name}{" "}
-            {!board && states[t.state]}{" "}
+            <span>
+              {[
+                projects.find((p) => p.id === t.project)?.name,
+                !board && states[t.state],
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            </span>
+            {!!t.checks?.length && (
+              <span className="count">
+                <ListChecks />
+                {t.checks.filter((c) => c.done).length}/{t.checks.length}
+              </span>
+            )}
+            {t.repeat && <Repeat2 aria-label="Se repite" />}
             {!!t.priority && (
               <b className="priority">
                 {t.priority === 2 ? "Urgente" : "Importante"}
@@ -40,6 +61,16 @@ export default function Board({
             )}
           </small>
         </button>
+        {t.due && (
+          <small
+            className={
+              t.state !== "done" && t.due < today() ? "overdue" : undefined
+            }
+          >
+            <Flag aria-label="Vence" />
+            {show(t.due)}
+          </small>
+        )}
         {t.day && (
           <small>
             <CalendarDays />

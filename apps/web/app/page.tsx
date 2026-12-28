@@ -3,20 +3,38 @@ import { useMemo, useEffect, useState, useRef } from "react";
 import {
   Network,
   Layers,
-  NotebookText,
-  CalendarDays,
-  Landmark,
   Command,
-  Inbox,
-  Sun,
-  SquareCheckBig,
   Plus,
   PanelLeft,
   Search,
   Columns3,
   List,
+  X,
 } from "lucide-react";
-import { api, Note, Data, Task, State, today } from "./model";
+import {
+  api,
+  Note,
+  Data,
+  Task,
+  State,
+  TimeEntry,
+  taskBody,
+  today,
+} from "./model";
+import { pages } from "./pages";
+import { RecordForm, forms, type FormState, type Values } from "./form";
+import { Home } from "./home";
+import { Goals } from "./goals";
+import { Learning } from "./learning";
+import { Focus, TimerChip } from "./focus";
+import { Habits } from "./habits";
+import { Reviews } from "./reviews";
+import { Upcoming } from "./upcoming";
+import { Settings } from "./settings";
+import { TaskFilters, matches, type TaskFilter } from "./task-filters";
+import { notices } from "./metrics";
+import { periodName } from "./dates";
+import { direct, snapshot } from "./offline/client";
 import { Discover } from "./discover";
 import { OfflinePanel } from "./offline/panel";
 import { listen } from "./offline/client";
@@ -33,6 +51,7 @@ import { Calendar } from "./calendar";
 import Notes from "./notes";
 import { ProjectContext } from "./context";
 import "./workspace.css";
+import "./life.css";
 import dynamic from "next/dynamic";
 import { network, Point } from "./network";
 const Graph = dynamic(() => import("./graph"), {
@@ -40,21 +59,15 @@ const Graph = dynamic(() => import("./graph"), {
   loading: () => <p role="status">Preparando mapa…</p>,
 });
 import { Positions } from "./positions";
-const pages = [
-  { id: "day", name: "Mi día", Icon: Sun },
-  { id: "inbox", name: "Bandeja de entrada", Icon: Inbox },
-  { id: "all", name: "Tareas", Icon: SquareCheckBig },
-  { id: "notes", name: "Notas", Icon: NotebookText },
-  { id: "calendar", name: "Calendario", Icon: CalendarDays },
-  { id: "journal", name: "Contabilidad", Icon: Landmark },
-  { id: "graph", name: "Grafo", Icon: Network },
-  { id: "discover", name: "Búsqueda avanzada", Icon: Search },
-];
 const brand = (
   <strong>
     <Layers /> PRAXIS
   </strong>
 );
+const reviewTitle = ({ item, preset }: FormState) => {
+  const { kind, day } = (item ?? preset) as Data["reviews"][number];
+  return periodName(kind, day);
+};
 export default function Page() {
   const [positions, resetPositions] = useState(() => new Positions());
   const [data, set] = useState<Data | null>(),
@@ -69,6 +82,9 @@ export default function Page() {
     [compact, collapse] = useState(false);
   const [draft, edit] = useState<Task | null>(null),
     [date, change] = useState(today);
+  const [form, compose] = useState<FormState | null>(null),
+    [removed, undo] = useState<{ id: string; title: string } | null>(null),
+    [narrow, refine] = useState<TaskFilter>({});
   const [filters, setFilters] = useState<Record<string, string>>({});
   const [vertex, point] = useState(""),
     [entry, mark] = useState("");
@@ -77,7 +93,7 @@ export default function Page() {
     point(id);
     select("graph");
   }
-  function visit(p: Point) {
+  function visit(p: Pick<Point, "id"> & { kind: string }) {
     if (!data) return;
     switch (p.kind) {
       case "notes":
@@ -99,6 +115,13 @@ export default function Page() {
       case "tasks":
         open(data.tasks.find((t) => t.id === p.id)!);
         break;
+      case "goals":
+      case "courses":
+      case "skills":
+      case "time_entries":
+        edit(null);
+        write({ kind: p.kind, item: data[p.kind].find((t) => t.id === p.id) });
+        break;
     }
   }
   const dialog = useRef<HTMLDialogElement>(null);
@@ -116,6 +139,8 @@ export default function Page() {
         resetPositions(new Positions());
         set(null);
         setRecord(null);
+        compose(null);
+        undo(null);
         show(false);
         edit(null);
         go("day");
@@ -137,6 +162,8 @@ export default function Page() {
       set(value);
       if (!value) {
         setRecord(null);
+        compose(null);
+        undo(null);
         show(false);
         positions.dispose();
         resetPositions(new Positions());
@@ -151,6 +178,58 @@ export default function Page() {
       clearInterval(timer);
     };
   }, []);
+  function write(state: FormState) {
+    fail("");
+    compose(state);
+  }
+  // Removal goes to the trash, so it offers undo instead of asking for confirmation.
+  function discard(kind: string, item: { id?: string; revision?: number }) {
+    const row = item as { id: string; title?: string; name?: string };
+    run(async () => {
+      await api(kind + "/" + row.id, undefined, "DELETE", item.revision);
+      compose(null);
+      setRecord(null);
+      if (row.id === view) go("all");
+      undo({ id: row.id, title: row.title || row.name || "Registro" });
+    });
+  }
+  function submit(state: FormState, values: Values) {
+    const { kind, item, preset } = state;
+    run(async () => {
+      const body =
+        kind === "reviews"
+          ? {
+              kind: (item ?? preset)!.kind,
+              day: (item ?? preset)!.day,
+              ...values,
+            }
+          : values;
+      await api(
+        item ? kind + "/" + item.id : kind,
+        body,
+        item ? "PUT" : "POST",
+        item?.revision as number | undefined,
+      );
+      compose(null);
+    });
+  }
+  const toggleHabit = (h: { id: string }, day: string, on: boolean) =>
+    void run(() =>
+      api("habits/" + h.id + "/days/" + day, {}, on ? "PUT" : "DELETE"),
+    );
+  const instant = (e: TimeEntry, ends: string | null) => ({
+    title: e.title,
+    detail: e.detail,
+    starts: e.starts,
+    ends,
+    kind: e.kind,
+    autonomy: e.autonomy,
+    project: e.project,
+    task: e.task,
+    goal: e.goal,
+    course: e.course,
+    skill: e.skill,
+  });
   function launch(editor: Editor) {
     fail("");
     setRecord(editor);
@@ -187,9 +266,7 @@ export default function Page() {
     e: () => launch({ kind: "events" }),
     p: () => open(null),
     a: () => launch({ kind: "journal" }),
-    ...Object.fromEntries(
-      pages.map((p, i) => [String(i + 1), () => select(p.id)]),
-    ),
+    ...Object.fromEntries(pages.map((p) => [p.key, () => select(p.id)])),
   });
   const warning = error && <p role="alert">{error}</p>;
   if (!data || !net)
@@ -205,14 +282,13 @@ export default function Page() {
   const { tasks, projects } = data;
   const project = projects.find((p) => p.id === view);
   const title = project?.name || pages.find((p) => p.id === view)?.name;
-  const list = ["notes", "calendar", "journal", "graph", "discover"].includes(
-    view,
-  )
+  const special = !project && !["day", "inbox", "all"].includes(view);
+  const list = special
     ? []
     : tasks.filter((t) =>
         view === "day"
           ? t.day === date
-          : view === "all" ||
+          : (view === "all" && matches(t, narrow)) ||
             (view === "inbox" ? t.state === "inbox" : t.project === view),
       );
   function select(id: string) {
@@ -230,22 +306,13 @@ export default function Page() {
       input?.select();
     });
   }
-  function save({
-    id,
-    title,
-    day,
-    state,
-    project,
-    revision,
-    priority = 0,
-    note = null,
-  }: Task) {
+  function save(t: Task) {
     run(() =>
       api(
-        id ? "tasks/" + id : "tasks",
-        { title, day, state, project, priority, note },
-        id ? "PUT" : "POST",
-        revision,
+        t.id ? "tasks/" + t.id : "tasks",
+        taskBody(t),
+        t.id ? "PUT" : "POST",
+        t.revision,
       ),
     );
   }
@@ -257,18 +324,33 @@ export default function Page() {
       project: project?.id || null,
     };
   }
-  const special =
-    view === "discover" ||
-    view === "graph" ||
-    view === "notes" ||
-    view === "calendar" ||
-    view === "journal";
-  const primary: Editor =
-    view === "discover" || view === "notes" || view === "graph"
-      ? { kind: "notes" }
-      : view === "calendar"
-        ? { kind: "events" }
-        : { kind: "journal" };
+  const running = data.time_entries.find((e) => !e.ends);
+  // The main button creates whatever the current page is about.
+  const primary = ((): { label: string; run: () => void } => {
+    switch (view) {
+      case "notes":
+      case "graph":
+      case "discover":
+        return { label: names.notes, run: () => launch({ kind: "notes" }) };
+      case "calendar":
+        return { label: names.events, run: () => launch({ kind: "events" }) };
+      case "journal":
+        return { label: names.journal, run: () => launch({ kind: "journal" }) };
+      case "goals":
+      case "habits":
+        return {
+          label: forms[view].create,
+          run: () => write({ kind: view }),
+        };
+      case "learning":
+        return {
+          label: forms.courses.create,
+          run: () => write({ kind: "courses" }),
+        };
+      default:
+        return { label: "Nueva tarea", run: () => open(create()) };
+    }
+  })();
   const completed = list.filter((t) => t.state === "done").length;
   function actionList(d: Data): Action[] {
     return [
@@ -302,10 +384,24 @@ export default function Page() {
         key: "A",
         run: () => launch({ kind: "journal" }),
       },
-      ...pages.map((p, i) => ({
+      ...(
+        [
+          "goals",
+          "habits",
+          "courses",
+          "skills",
+          "evidence",
+          "time_entries",
+        ] as const
+      ).map((kind) => ({
+        label: forms[kind].create,
+        group: "Crear",
+        run: () => write({ kind }),
+      })),
+      ...pages.map((p) => ({
         label: p.name,
         group: "Ir a",
-        key: String(i + 1),
+        key: p.key.toUpperCase(),
         run: () => select(p.id),
       })),
       ...d.notes.map((n) => ({
@@ -324,6 +420,17 @@ export default function Page() {
         group: "Proyecto",
         run: () => select(p.id),
       })),
+      ...(["goals", "courses", "skills"] as const).flatMap((kind) =>
+        d[kind].map((item) => ({
+          label: item.title,
+          group: {
+            goals: "Objetivo",
+            courses: "Recurso",
+            skills: "Competencia",
+          }[kind],
+          run: () => write({ kind, item }),
+        })),
+      ),
       ...d.events.map((item) => ({
         label: item.title,
         group: "Evento",
@@ -344,6 +451,7 @@ export default function Page() {
       <Navigation
         brand={brand}
         pages={pages}
+        alerts={notices(data, date, new Date()).length}
         view={view}
         select={select}
         open={open}
@@ -361,16 +469,18 @@ export default function Page() {
             <Search />
             Buscar <kbd>Ctrl K</kbd>
           </button>
+          <TimerChip entry={running} open={() => select("focus")} />
           <OfflinePanel data={data} />
-          <button aria-label="Atajos de teclado" onClick={commands}>
+          <button
+            className="keys"
+            aria-label="Atajos de teclado"
+            onClick={commands}
+          >
             <Command />
           </button>
-          <button
-            className="primary"
-            onClick={() => (special ? launch(primary) : open(create()))}
-          >
+          <button className="primary" onClick={primary.run}>
             <Plus />
-            {special ? names[primary.kind] : "Nueva tarea"}
+            <span>{primary.label}</span>
           </button>
         </header>
         <div key={view} className="content" aria-busy={busy}>
@@ -401,7 +511,80 @@ export default function Page() {
             )}
           </div>
           {warning}
-          {view === "discover" ? (
+          {removed && (
+            <div className="undo" role="status">
+              «{removed.title}» está en la papelera.
+              {!snapshot().offline && !snapshot().pending && (
+                <button
+                  disabled={busy}
+                  onClick={() =>
+                    run(async () => {
+                      await direct("trash/" + removed.id + "/restore", "POST");
+                      undo(null);
+                    })
+                  }
+                >
+                  Deshacer
+                </button>
+              )}
+              <button aria-label="Ocultar aviso" onClick={() => undo(null)}>
+                <X />
+              </button>
+            </div>
+          )}
+          {view === "home" ? (
+            <Home
+              data={data}
+              visit={visit}
+              go={select}
+              toggle={toggleHabit}
+              busy={busy}
+            />
+          ) : view === "goals" ? (
+            <Goals data={data} form={write} select={select} />
+          ) : view === "learning" ? (
+            <Learning data={data} form={write} done={() => run()} />
+          ) : view === "habits" ? (
+            <Habits data={data} form={write} toggle={toggleHabit} busy={busy} />
+          ) : view === "reviews" ? (
+            <Reviews data={data} form={write} />
+          ) : view === "upcoming" ? (
+            <Upcoming data={data} visit={visit} />
+          ) : view === "settings" ? (
+            <Settings data={data} refresh={() => run()} />
+          ) : view === "focus" ? (
+            <Focus
+              data={data}
+              form={write}
+              busy={busy}
+              stop={(e) =>
+                run(() =>
+                  api(
+                    "time_entries/" + e.id,
+                    instant(e, new Date().toISOString()),
+                    "PUT",
+                    e.revision,
+                  ),
+                )
+              }
+              start={(e) =>
+                run(() =>
+                  api("time_entries", {
+                    title: e.title,
+                    kind: e.kind || "work",
+                    autonomy: e.autonomy ?? null,
+                    project: e.project ?? null,
+                    task: e.task ?? null,
+                    goal: e.goal ?? null,
+                    course: e.course ?? null,
+                    skill: e.skill ?? null,
+                    starts: new Date().toISOString(),
+                    ends: null,
+                  }),
+                )
+              }
+            />
+          ) : view === "discover" ? (
             <Discover
               net={net}
               data={data}
@@ -471,7 +654,11 @@ export default function Page() {
                       data={data}
                       read={read}
                       edit={launch}
+                      manage={() => write({ kind: "projects", item: project })}
                     />
+                  )}
+                  {view === "all" && (
+                    <TaskFilters data={data} value={narrow} change={refine} />
                   )}
                   {list.length > 0 && (
                     <div className="progress">
@@ -545,6 +732,34 @@ export default function Page() {
           close={() => show(false)}
         />
       )}
+      {form && (
+        <RecordForm
+          key={form.kind + (form.item?.id ?? "")}
+          form={form}
+          data={data}
+          busy={busy}
+          error={error}
+          close={() => compose(null)}
+          submit={(values) => submit(form, values)}
+          remove={() => discard(form.kind, form.item!)}
+          extra={
+            form.kind === "reviews" ? (
+              <small>{reviewTitle(form)}</small>
+            ) : form.item &&
+              ["goals", "courses", "skills", "projects"].includes(form.kind) ? (
+              <button
+                type="button"
+                onClick={() => {
+                  compose(null);
+                  explore(String(form.item!.id));
+                }}
+              >
+                Ver en el grafo
+              </button>
+            ) : undefined
+          }
+        />
+      )}
       {record && (
         <EditorModal
           finish={(note, refresh) => {
@@ -566,6 +781,7 @@ export default function Page() {
           busy={busy}
           data={data}
           error={error}
+          remove={() => discard(record.kind, record.item!)}
           submit={(kind, body, id) =>
             run(async () => {
               const result = await api(
@@ -586,6 +802,7 @@ export default function Page() {
         edit={edit}
         dialog={dialog}
         save={save}
+        remove={(t) => discard("tasks", t)}
         run={run}
         select={select}
         warning={warning}

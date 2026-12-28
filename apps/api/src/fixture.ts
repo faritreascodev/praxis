@@ -22,6 +22,10 @@ await provision(db, {
   email: "positions@example.org",
   password: process.env.TEST_PASSWORD,
 });
+await provision(db, {
+  email: "life@example.org",
+  password: process.env.TEST_PASSWORD,
+});
 if (process.env.FIXTURE_PORT)
   for (const engine of ["chromium", "firefox", "webkit"])
     await provision(db, {

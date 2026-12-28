@@ -1,17 +1,12 @@
 import { Installation } from "./installation";
-import {
-  Plus,
-  Folder,
-  Moon,
-  LogOut,
-  Download,
-  type LucideIcon,
-} from "lucide-react";
-import type { ReactNode } from "react";
+import { Plus, Folder, Moon, LogOut } from "lucide-react";
+import { Fragment, type ReactNode } from "react";
+import type { PageInfo } from "./pages";
 import { api, Data } from "./model";
 export function Navigation({
   brand,
   pages,
+  alerts,
   view,
   select,
   open,
@@ -21,7 +16,8 @@ export function Navigation({
   fail,
 }: {
   brand: ReactNode;
-  pages: { id: string; name: string; Icon: LucideIcon }[];
+  pages: PageInfo[];
+  alerts: number;
   view: string;
   select: (id: string) => void;
   open: (t: null) => void;
@@ -31,15 +27,42 @@ export function Navigation({
   fail: (s: string) => void;
 }) {
   const { projects } = data;
+  const groups = Array.from(new Set(pages.map((p) => p.group)));
+  const finished = projects.filter((p) => p.state === "done");
+  const link = (p: Data["projects"][number]) => (
+    <button
+      key={p.id}
+      aria-current={view === p.id}
+      onClick={() => select(p.id)}
+    >
+      <Folder />
+      {p.name}
+    </button>
+  );
   return (
     <aside>
       {brand}
-      <div className="cap">Espacio personal</div>
-      {pages.map(({ id, name, Icon }) => (
-        <button key={id} aria-current={view === id} onClick={() => select(id)}>
-          <Icon />
-          {name}
-        </button>
+      {groups.map((group) => (
+        <Fragment key={group}>
+          <div className="cap">{group}</div>
+          {pages
+            .filter((p) => p.group === group)
+            .map(({ id, name, Icon }) => (
+              <button
+                key={id}
+                aria-current={view === id}
+                onClick={() => select(id)}
+              >
+                <Icon />
+                {name}
+                {id === "home" && alerts > 0 && (
+                  <b className="badge" aria-label={alerts + " avisos"}>
+                    {alerts}
+                  </b>
+                )}
+              </button>
+            ))}
+        </Fragment>
       ))}
       <div className="cap">
         Proyectos
@@ -47,16 +70,13 @@ export function Navigation({
           <Plus />
         </button>
       </div>
-      {projects.map((p) => (
-        <button
-          key={p.id}
-          aria-current={view === p.id}
-          onClick={() => select(p.id)}
-        >
-          <Folder />
-          {p.name}
-        </button>
-      ))}
+      {projects.filter((p) => p.state !== "done").map(link)}
+      {finished.length > 0 && (
+        <details>
+          <summary>Terminados · {finished.length}</summary>
+          {finished.map(link)}
+        </details>
+      )}
       <footer>
         {process.env.NODE_ENV === "production" && <Installation />}
         <button
@@ -67,29 +87,6 @@ export function Navigation({
         >
           <Moon />
           Tema {dark ? "claro" : "oscuro"}
-        </button>
-        <button
-          onClick={() => {
-            const a = document.createElement("a");
-            a.href = URL.createObjectURL(
-              new Blob(
-                [
-                  JSON.stringify({
-                    ...data,
-                    owner: undefined,
-                    expires: undefined,
-                  }),
-                ],
-                { type: "application/json" },
-              ),
-            );
-            a.download = "praxis.json";
-            a.click();
-            setTimeout(() => URL.revokeObjectURL(a.href), 1500);
-          }}
-        >
-          <Download />
-          Exportar espacio
         </button>
         <button
           onClick={async () => {

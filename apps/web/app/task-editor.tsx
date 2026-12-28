@@ -1,12 +1,15 @@
-import { X } from "lucide-react";
+import { Trash2, X } from "lucide-react";
+import { Checks } from "./checks";
+import { repeats } from "./dates";
 import type { RefObject, ReactNode } from "react";
-import { api, Data, Task, State, states } from "./model";
+import { api, Data, Task, Repeat, State, states } from "./model";
 export function TaskEditor({
   explore,
   draft,
   edit,
   dialog,
   save,
+  remove,
   run,
   select,
   warning,
@@ -19,6 +22,7 @@ export function TaskEditor({
   edit: (t: Task) => void;
   dialog: RefObject<HTMLDialogElement | null>;
   save: (t: Task) => void;
+  remove: (t: Task) => void;
   run: (action: () => Promise<void>) => void;
   select: (id: string) => void;
   warning: ReactNode;
@@ -28,7 +32,7 @@ export function TaskEditor({
 }) {
   const { projects } = data;
   return (
-    <dialog ref={dialog}>
+    <dialog ref={dialog} className="editor">
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -83,88 +87,151 @@ export function TaskEditor({
               />
             </label>
             <label>
-              Prioridad
-              <select
-                value={draft.priority || 0}
-                onChange={(e) =>
-                  edit({ ...draft, priority: Number(e.target.value) })
-                }
-              >
-                <option value="0">Normal</option>
-                <option value="1">Importante</option>
-                <option value="2">Urgente</option>
-              </select>
+              Detalle
+              <textarea
+                rows={3}
+                maxLength={10000}
+                value={draft.detail || ""}
+                onChange={(e) => edit({ ...draft, detail: e.target.value })}
+              />
             </label>
-            {data.notes.length > 0 && (
-              <label>
-                Nota de origen
+            <Checks
+              key={draft.id || "new"}
+              value={draft.checks || []}
+              change={(checks) => edit({ ...draft, checks })}
+            />
+            <div className="fields">
+              <label className="half">
+                Prioridad
                 <select
-                  value={draft.note || ""}
+                  value={draft.priority || 0}
                   onChange={(e) =>
-                    edit({ ...draft, note: e.target.value || null })
+                    edit({ ...draft, priority: Number(e.target.value) })
                   }
                 >
-                  <option value="">Sin nota</option>
-                  {data.notes.map((n) => (
-                    <option key={n.id} value={n.id}>
-                      {n.title}
+                  <option value="0">Normal</option>
+                  <option value="1">Importante</option>
+                  <option value="2">Urgente</option>
+                </select>
+              </label>
+              {data.notes.length > 0 && (
+                <label className="half">
+                  Nota de origen
+                  <select
+                    value={draft.note || ""}
+                    onChange={(e) =>
+                      edit({ ...draft, note: e.target.value || null })
+                    }
+                  >
+                    <option value="">Sin nota</option>
+                    {data.notes.map((n) => (
+                      <option key={n.id} value={n.id}>
+                        {n.title}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+              {draft.note && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    dialog.current?.close();
+                    read(draft.note!);
+                  }}
+                >
+                  Abrir nota de origen
+                </button>
+              )}
+              <label className="half">
+                Planificar para
+                <input
+                  type="date"
+                  value={draft.day || ""}
+                  onChange={(e) =>
+                    edit({ ...draft, day: e.target.value || null })
+                  }
+                />
+              </label>
+              <label className="half">
+                Fecha límite
+                <input
+                  type="date"
+                  value={draft.due || ""}
+                  onChange={(e) =>
+                    edit({ ...draft, due: e.target.value || null })
+                  }
+                />
+              </label>
+              <label className="half">
+                Repetición
+                <select
+                  value={draft.repeat || ""}
+                  onChange={(e) =>
+                    edit({
+                      ...draft,
+                      repeat: (e.target.value || null) as Repeat,
+                    })
+                  }
+                >
+                  <option value="">No se repite</option>
+                  {Object.entries(repeats).map(([id, name]) => (
+                    <option key={id} value={id}>
+                      {name}
                     </option>
                   ))}
                 </select>
               </label>
-            )}
-            {draft.note && (
-              <button
-                type="button"
-                onClick={() => {
-                  dialog.current?.close();
-                  read(draft.note!);
-                }}
-              >
-                Abrir nota de origen
-              </button>
-            )}
-            <label>
-              Planificar para
-              <input
-                type="date"
-                value={draft.day || ""}
-                onChange={(e) =>
-                  edit({ ...draft, day: e.target.value || null })
-                }
-              />
-            </label>
-            <label>
-              Estado
-              <select
-                value={draft.state}
-                onChange={(e) =>
-                  edit({ ...draft, state: e.target.value as State })
-                }
-              >
-                {Object.entries(states).map(([id, name]) => (
-                  <option key={id} value={id}>
-                    {name}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              Proyecto
-              <select
-                value={draft.project || ""}
-                onChange={(e) =>
-                  edit({ ...draft, project: e.target.value || null })
-                }
-              >
-                <option value="">Sin proyecto</option>
-                {projects.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name}
-                  </option>
-                ))}
-              </select>
-            </label>
+              {data.goals.length > 0 && (
+                <label className="half">
+                  Objetivo
+                  <select
+                    value={draft.goal || ""}
+                    onChange={(e) =>
+                      edit({ ...draft, goal: e.target.value || null })
+                    }
+                  >
+                    <option value="">Sin objetivo</option>
+                    {data.goals.map((g) => (
+                      <option key={g.id} value={g.id}>
+                        {g.title}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+              <label className="half">
+                Estado
+                <select
+                  value={draft.state}
+                  onChange={(e) =>
+                    edit({ ...draft, state: e.target.value as State })
+                  }
+                >
+                  {Object.entries(states).map(([id, name]) => (
+                    <option key={id} value={id}>
+                      {name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="half">
+                Proyecto
+                <select
+                  value={draft.project || ""}
+                  onChange={(e) =>
+                    edit({ ...draft, project: e.target.value || null })
+                  }
+                >
+                  <option value="">Sin proyecto</option>
+                  {projects.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
           </>
         ) : (
           <label>
@@ -172,9 +239,22 @@ export function TaskEditor({
             <input autoFocus name="name" required maxLength={80} />
           </label>
         )}
-        <button className="primary" disabled={busy}>
-          Guardar
-        </button>
+        <div className="formActions">
+          {draft?.id && (
+            <button
+              type="button"
+              className="danger"
+              disabled={busy}
+              onClick={() => remove(draft)}
+            >
+              <Trash2 />
+              Eliminar
+            </button>
+          )}
+          <button className="primary" disabled={busy}>
+            Guardar
+          </button>
+        </div>
       </form>
     </dialog>
   );

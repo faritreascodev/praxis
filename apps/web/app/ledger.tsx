@@ -1,4 +1,7 @@
-import type { Entry } from "./model";
+import { useState } from "react";
+import { Download } from "lucide-react";
+import { type Entry, today } from "./model";
+import { download, toCsv } from "./csv";
 import { accounts } from "./records";
 const usd = new Intl.NumberFormat("es-EC", {
   style: "currency",
@@ -6,7 +9,7 @@ const usd = new Intl.NumberFormat("es-EC", {
 });
 export const money = (cents: number) => usd.format(cents / 100);
 export function Ledger({
-  entries,
+  entries: all,
   selected,
   explore,
 }: {
@@ -14,8 +17,12 @@ export function Ledger({
   selected: string;
   explore: (id: string) => void;
 }) {
-  const [cash, bank, income, expense] = accounts.map((a) =>
-    entries.reduce(
+  const [month, set] = useState("");
+  const entries = month ? all.filter((j) => j.day.startsWith(month)) : all;
+  // Balances accumulate up to the end of the period. Income and expenses belong to it.
+  const upTo = month ? all.filter((j) => j.day.slice(0, 7) <= month) : all;
+  const [cash, bank, income, expense] = accounts.map((a, i) =>
+    (i < 2 ? upTo : entries).reduce(
       (sum, j) =>
         sum + (j.debit === a ? j.cents : j.credit === a ? -j.cents : 0),
       0,
@@ -36,7 +43,40 @@ export function Ledger({
           </div>
         ))}
       </div>
-      <h3>Libro diario</h3>
+      <div className="line switcher">
+        <h3>Libro diario</h3>
+        <label className="month">
+          Mes
+          <input
+            type="month"
+            value={month}
+            onChange={(e) => set(e.target.value)}
+          />
+        </label>
+        {month && <button onClick={() => set("")}>Ver todo</button>}
+        <button
+          disabled={!entries.length}
+          onClick={() =>
+            download(
+              "praxis-diario-" + (month || today()) + ".csv",
+              toCsv([
+                ["Fecha", "Concepto", "Debe", "Haber", "USD"],
+                ...entries.map((j) => [
+                  j.day,
+                  j.title,
+                  j.debit,
+                  j.credit,
+                  (j.cents / 100).toFixed(2),
+                ]),
+              ]),
+              "text/csv",
+            )
+          }
+        >
+          <Download />
+          CSV
+        </button>
+      </div>
       <div className="scroll">
         <table>
           <thead>
@@ -72,7 +112,9 @@ export function Ledger({
       </div>
       {!entries.length && (
         <p className="empty">
-          Registra un ingreso, gasto o transferencia para empezar.
+          {all.length
+            ? "No hay asientos en ese mes."
+            : "Registra un ingreso, gasto o transferencia para empezar."}
         </p>
       )}
     </>

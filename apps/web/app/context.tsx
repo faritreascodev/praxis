@@ -1,18 +1,24 @@
 import { Data } from "./model";
 import { Editor } from "./records";
 import { money } from "./ledger";
-import { FileText, CalendarDays } from "lucide-react";
+import { FileText, CalendarDays, PencilLine } from "lucide-react";
+import { projectStates } from "./labels";
+import { show } from "./dates";
 export function ProjectContext({
   id,
   data,
   edit,
   read,
+  manage,
 }: {
+  manage: () => void;
   id: string;
   data: Data;
   edit: (e: Editor) => void;
   read: (id: string) => void;
 }) {
+  const project = data.projects.find((p) => p.id === id)!;
+  const goal = data.goals.find((g) => g.id === project.goal);
   const events = data.events.filter((e) => e.project === id);
   const notes = data.notes.filter((e) => e.project === id);
   const journal = data.journal.filter((e) => e.project === id);
@@ -22,6 +28,18 @@ export function ProjectContext({
         Contexto del proyecto · {notes.length} notas · {events.length} eventos ·{" "}
         {journal.length} asientos
       </summary>
+      {project.detail && <p>{project.detail}</p>}
+      <div className="line">
+        <button onClick={manage}>
+          <PencilLine />
+          Editar proyecto
+        </button>
+        {project.state && project.state !== "active" && (
+          <small className="tag">{projectStates[project.state]}</small>
+        )}
+        {project.due && <small>Hasta {show(project.due)}</small>}
+        {goal && <small>Objetivo · {goal.title}</small>}
+      </div>
       <div className="line">
         {notes.map((n) => (
           <button key={n.id} onClick={() => read(n.id)}>

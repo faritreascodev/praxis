@@ -2,7 +2,8 @@ import { useConnection } from "./offline/panel";
 import { useNoteSave } from "./use-note-save";
 import { Blocks } from "./blocks";
 import { useEffect, useRef, useState } from "react";
-import { X } from "lucide-react";
+import { Trash2, X } from "lucide-react";
+import { repeats } from "./dates";
 import { Data, today, Note, Block, Entry } from "./model";
 export type Editor =
   | { kind: "notes"; item?: Note }
@@ -28,6 +29,7 @@ export function EditorModal({
   data,
   close,
   submit,
+  remove,
   busy,
   error,
   project,
@@ -38,6 +40,7 @@ export function EditorModal({
   data: Data;
   close: () => void;
   submit: (path: string, value: object, id?: string) => void;
+  remove: () => void;
   busy: boolean;
   error: string;
   project?: string;
@@ -91,7 +94,16 @@ export function EditorModal({
           const values = new FormData(e.currentTarget);
           const fields = Object.fromEntries(values);
           const base = { ...fields, project: fields.project || null };
-          if (kind === "events") submit(kind, base, item?.id);
+          if (kind === "events")
+            submit(
+              kind,
+              {
+                ...base,
+                repeat: fields.repeat || null,
+                until: (fields.repeat && fields.until) || null,
+              },
+              item?.id,
+            );
           else
             submit(kind, {
               ...base,
@@ -229,21 +241,57 @@ export function EditorModal({
               />
             </label>
             {editor.kind === "events" ? (
-              <div className="pair">
-                {(["starts", "ends"] as const).map((k) => (
-                  <label key={k}>
-                    {k === "starts" ? "Inicio" : "Fin"}
+              <>
+                <div className="pair">
+                  {(["starts", "ends"] as const).map((k) => (
+                    <label key={k}>
+                      {k === "starts" ? "Inicio" : "Fin"}
+                      <input
+                        name={k}
+                        type="time"
+                        required
+                        defaultValue={
+                          editor.item?.[k] ||
+                          (k === "starts" ? "09:00" : "10:00")
+                        }
+                      />
+                    </label>
+                  ))}
+                </div>
+                <div className="pair spaced">
+                  <label>
+                    Repetición
+                    <select
+                      name="repeat"
+                      defaultValue={editor.item?.repeat || ""}
+                    >
+                      <option value="">No se repite</option>
+                      {Object.entries(repeats).map(([id, name]) => (
+                        <option key={id} value={id}>
+                          {name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label>
+                    Repetir hasta
                     <input
-                      name={k}
-                      type="time"
-                      required
-                      defaultValue={
-                        editor.item?.[k] || (k === "starts" ? "09:00" : "10:00")
-                      }
+                      name="until"
+                      type="date"
+                      defaultValue={editor.item?.until || ""}
                     />
                   </label>
-                ))}
-              </div>
+                </div>
+                <label>
+                  Detalle
+                  <textarea
+                    name="detail"
+                    rows={2}
+                    maxLength={10000}
+                    defaultValue={editor.item?.detail || ""}
+                  />
+                </label>
+              </>
             ) : (
               <>
                 <label>
@@ -328,6 +376,17 @@ export function EditorModal({
                 </>
               )}
             </div>
+          )}
+          {item && kind !== "journal" && (
+            <button
+              type="button"
+              className="danger"
+              disabled={busy || status === "saving"}
+              onClick={remove}
+            >
+              <Trash2 />
+              Eliminar
+            </button>
           )}
           <button
             className="primary"
