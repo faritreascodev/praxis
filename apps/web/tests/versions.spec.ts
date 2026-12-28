@@ -41,6 +41,10 @@ test("autoguardado, recuperación y dos pestañas", async ({
   await modal.getByRole("button", { name: /Versión 1/ }).click();
   await expect(modal.getByText("Inicio del proyecto")).toBeVisible();
   await p.screenshot({ path: info.outputPath("versions.png") });
+  await p.setViewportSize({ width: 390, height: 844 });
+  expect(
+    await modal.evaluate((e) => e.scrollWidth - e.clientWidth),
+  ).toBeLessThanOrEqual(1);
   await modal.getByText("Restaurar versión 1").click();
   await modal.getByText("Confirmar restauración").click();
   await expect(p.getByText("Inicio del proyecto")).toBeVisible();
@@ -48,6 +52,7 @@ test("autoguardado, recuperación y dos pestañas", async ({
   await expect(modal.getByText("Versión 3 · Actual")).toBeVisible();
   await expect(modal.getByText("Restaurada desde v1")).toBeVisible();
   await modal.getByLabel("Cerrar historial").click();
+  await p.setViewportSize({ width: 1280, height: 800 });
   const second = await context.newPage();
   await second.goto("/");
   await second.getByRole("button", { name: "Notas", exact: true }).click();
@@ -69,4 +74,34 @@ test("autoguardado, recuperación y dos pestañas", async ({
     .filter({ hasText: /BitácoraPersonal/ })
     .click();
   await expect(second.getByText("Original protegido")).toBeVisible();
+  const race = second.getByLabel("Contenido", { exact: true });
+  await second.getByText("Editar", { exact: true }).click();
+  let release!: () => void;
+  const pending = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await second.route(
+    "**/api/v1/notes/*",
+    async (route) => {
+      const response = await route.fetch();
+      await pending;
+      await route.fulfill({ response });
+    },
+    { times: 1 },
+  );
+  const started = second.waitForRequest(
+    (r) => r.method() === "PUT" && r.url().includes("/api/v1/notes/"),
+  );
+  await race.fill("Primera edición");
+  await started;
+  await race.fill("Última edición");
+  release();
+  await expect(second.getByRole("dialog").getByRole("status")).toHaveText(
+    "Guardado · Versión 6",
+    { timeout: 10000 },
+  );
+  await second.getByText("Listo").click();
+  await expect(
+    second.getByText("Última edición", { exact: true }),
+  ).toBeVisible();
 });
