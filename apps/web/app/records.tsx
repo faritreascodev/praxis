@@ -1,0 +1,247 @@
+import { useEffect, useRef, useState } from "react";
+import { X } from "lucide-react";
+import { Data, today, Note, Block, Entry } from "./model";
+export type Editor =
+  | { kind: "notes"; item?: Note }
+  | { kind: "events"; item?: Block; day?: string }
+  | { kind: "journal"; item?: Entry };
+export const names = {
+  notes: "Nueva nota",
+  events: "Nuevo evento",
+  journal: "Nuevo asiento",
+};
+export const accounts = [
+  "Caja",
+  "Banco",
+  "Ingresos",
+  "Gastos",
+  "Pasivos",
+  "Patrimonio",
+];
+export function EditorModal({
+  editor,
+  data,
+  close,
+  submit,
+  busy,
+  error,
+  project,
+}: {
+  editor: Editor;
+  data: Data;
+  close: () => void;
+  submit: (path: string, value: object, id?: string) => void;
+  busy: boolean;
+  error: string;
+  project?: string;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    ref.current?.showModal();
+  }, []);
+  const { item, kind } = editor;
+  const [debit, setDebit] = useState("Gastos");
+  return (
+    <dialog className="editor" ref={ref} onCancel={close}>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          const values = new FormData(e.currentTarget);
+          const fields = Object.fromEntries(values);
+          const base = { ...fields, project: fields.project || null };
+          if (kind === "notes")
+            submit(
+              kind,
+              {
+                ...base,
+                pinned: values.has("pinned"),
+                links: values.getAll("links"),
+              },
+              item?.id,
+            );
+          else if (kind === "events") submit(kind, base, item?.id);
+          else
+            submit(kind, {
+              ...base,
+              cents: Math.round(Number(fields.cents) * 100),
+            });
+        }}
+      >
+        <div className="line">
+          <h2>
+            {item
+              ? kind === "notes"
+                ? "Editar nota"
+                : "Editar evento"
+              : names[kind]}
+          </h2>
+          <button aria-label="Cerrar" type="button" onClick={close}>
+            <X />
+          </button>
+        </div>
+        {error && <p role="alert">{error}</p>}
+        <label>
+          Título
+          <input
+            autoFocus
+            required
+            name="title"
+            maxLength={240}
+            defaultValue={item?.title}
+            placeholder={
+              kind === "notes" ? "¿Qué quieres recordar?" : "Descripción breve"
+            }
+          />
+        </label>
+        {editor.kind === "notes" ? (
+          <>
+            <label>
+              Contenido
+              <textarea
+                name="body"
+                placeholder="Anota ideas, decisiones o preguntas. Usa #etiquetas para encontrarlas."
+                maxLength={30000}
+                defaultValue={editor.item?.body}
+              />
+            </label>
+            <div className="pair">
+              <label>
+                Cuaderno
+                <input
+                  name="notebook"
+                  required
+                  list="books"
+                  maxLength={60}
+                  defaultValue={editor.item?.notebook || "Personal"}
+                />
+              </label>
+              <datalist id="books">
+                {[...new Set(data.notes.map((n) => n.notebook))].map((x) => (
+                  <option key={x}>{x}</option>
+                ))}
+              </datalist>
+              <label className="line">
+                <input
+                  type="checkbox"
+                  name="pinned"
+                  defaultChecked={editor.item?.pinned}
+                />{" "}
+                Fijar arriba
+              </label>
+            </div>
+            {data.notes.some((n) => n.id !== item?.id) && (
+              <details>
+                <summary>Vincular notas</summary>
+                <div className="choices">
+                  {data.notes
+                    .filter((n) => n.id !== item?.id)
+                    .map((n) => (
+                      <label className="line" key={n.id}>
+                        <input
+                          type="checkbox"
+                          name="links"
+                          value={n.id}
+                          defaultChecked={editor.item?.links.includes(n.id)}
+                        />
+                        {n.title}
+                      </label>
+                    ))}
+                </div>
+              </details>
+            )}
+          </>
+        ) : (
+          <>
+            <label>
+              Fecha
+              <input
+                type="date"
+                name="day"
+                required
+                defaultValue={
+                  editor.kind === "events"
+                    ? editor.item?.day || editor.day || today()
+                    : today()
+                }
+              />
+            </label>
+            {editor.kind === "events" ? (
+              <div className="pair">
+                {(["starts", "ends"] as const).map((k) => (
+                  <label key={k}>
+                    {k === "starts" ? "Inicio" : "Fin"}
+                    <input
+                      name={k}
+                      type="time"
+                      required
+                      defaultValue={
+                        editor.item?.[k] || (k === "starts" ? "09:00" : "10:00")
+                      }
+                    />
+                  </label>
+                ))}
+              </div>
+            ) : (
+              <>
+                <label>
+                  Importe en USD
+                  <input
+                    type="number"
+                    name="cents"
+                    min="0.01"
+                    max="21474836.47"
+                    step="0.01"
+                    required
+                  />
+                </label>
+                <div className="pair">
+                  <label>
+                    Debe
+                    <select
+                      name="debit"
+                      value={debit}
+                      onChange={(e) => setDebit(e.target.value)}
+                    >
+                      {accounts.map((a) => (
+                        <option key={a}>{a}</option>
+                      ))}
+                    </select>
+                  </label>
+                  <label>
+                    Haber
+                    <select name="credit" key={debit}>
+                      {accounts
+                        .filter((a) => a !== debit)
+                        .map((a) => (
+                          <option key={a}>{a}</option>
+                        ))}
+                    </select>
+                  </label>
+                </div>
+                <small>
+                  Para un gasto en efectivo, elige Gastos en Debe y Caja en
+                  Haber. Para corregir un asiento, registra otro con las cuentas
+                  invertidas.
+                </small>
+              </>
+            )}
+          </>
+        )}
+        <label>
+          Proyecto
+          <select name="project" defaultValue={item?.project || project || ""}>
+            <option value="">Sin proyecto</option>
+            {data.projects.map((p) => (
+              <option value={p.id} key={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <button className="primary" disabled={busy}>
+          {busy ? "Guardando…" : "Guardar"}
+        </button>
+      </form>
+    </dialog>
+  );
+}

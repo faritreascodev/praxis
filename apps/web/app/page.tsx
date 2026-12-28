@@ -2,6 +2,10 @@
 import { useEffect, useState, useRef } from "react";
 import {
   Layers,
+  NotebookText,
+  CalendarDays,
+  Landmark,
+  Command,
   Inbox,
   Sun,
   SquareCheckBig,
@@ -18,10 +22,21 @@ import {
 } from "lucide-react";
 import { api, Data, Task, State, states, today } from "./model";
 import Board from "./board";
+import { Commands, type Command as Action } from "./commands";
+import { useShortcuts } from "./shortcuts";
+import { EditorModal, Editor, names } from "./records";
+import { Ledger } from "./ledger";
+import { Calendar, Agenda } from "./calendar";
+import Notes from "./notes";
+import { ProjectContext } from "./context";
+import "./workspace.css";
 const pages = [
   { id: "day", name: "Mi día", Icon: Sun },
   { id: "inbox", name: "Bandeja de entrada", Icon: Inbox },
   { id: "all", name: "Tareas", Icon: SquareCheckBig },
+  { id: "notes", name: "Notas", Icon: NotebookText },
+  { id: "calendar", name: "Calendario", Icon: CalendarDays },
+  { id: "journal", name: "Contabilidad", Icon: Landmark },
 ];
 const brand = (
   <strong>
@@ -34,13 +49,14 @@ export default function Page() {
     [busy, wait] = useState(false);
   const [view, go] = useState("day"),
     [board, toggle] = useState(false),
-    [q, search] = useState(""),
+    [palette, show] = useState(false),
+    [record, setRecord] = useState<Editor | null>(null),
+    [noteId, focusNote] = useState(""),
     [dark, theme] = useState(false),
     [compact, collapse] = useState(false);
   const [draft, edit] = useState<Task | null>(null),
     [date, change] = useState(today);
-  const dialog = useRef<HTMLDialogElement>(null),
-    input = useRef<HTMLInputElement>(null);
+  const dialog = useRef<HTMLDialogElement>(null);
   async function run(action?: () => Promise<unknown>) {
     wait(true);
     fail("");
@@ -63,19 +79,35 @@ export default function Page() {
   useEffect(() => {
     run();
     theme(localStorage.theme === "dark");
-    function keys(e: KeyboardEvent) {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
-        e.preventDefault();
-        input.current?.focus();
-      }
-    }
-    window.addEventListener("keydown", keys);
     const timer = setInterval(() => change(today()), 30000);
     return () => {
-      window.removeEventListener("keydown", keys);
       clearInterval(timer);
     };
   }, []);
+  function launch(editor: Editor) {
+    fail("");
+    setRecord(editor);
+  }
+  function read(id: string) {
+    focusNote(id);
+    select("notes");
+  }
+  function commands() {
+    show(true);
+  }
+  useShortcuts(!!data && !busy, {
+    palette: commands,
+    "?": commands,
+    "/": commands,
+    n: () => launch({ kind: "notes" }),
+    t: () => open(create()),
+    e: () => launch({ kind: "events" }),
+    p: () => open(null),
+    a: () => launch({ kind: "journal" }),
+    ...Object.fromEntries(
+      pages.map((p, i) => [String(i + 1), () => select(p.id)]),
+    ),
+  });
   const warning = error && <p role="alert">{error}</p>;
   if (!data)
     return (
@@ -125,19 +157,17 @@ export default function Page() {
       </main>
     );
   const { tasks, projects } = data;
-  const project = projects.find((p) => p.id === view);
+  const project = data?.projects.find((p) => p.id === view);
   const title = project?.name || pages.find((p) => p.id === view)?.name;
   const list = tasks.filter((t) =>
-    q
-      ? t.title.toLowerCase().includes(q.toLowerCase())
-      : view === "day"
-        ? t.day === date
-        : view === "all" ||
-          (view === "inbox" ? t.state === "inbox" : t.project === view),
+    view === "day"
+      ? t.day === date
+      : view === "all" ||
+        (view === "inbox" ? t.state === "inbox" : t.project === view),
   );
   function select(id: string) {
     go(id);
-    search("");
+
     if (window.innerWidth < 761) collapse(false);
   }
   function open(t: Task | null) {
@@ -145,11 +175,19 @@ export default function Page() {
     edit(t);
     dialog.current?.showModal();
   }
-  function save({ id, title, day, state, project }: Task) {
+  function save({
+    id,
+    title,
+    day,
+    state,
+    project,
+    priority = 0,
+    note = null,
+  }: Task) {
     run(() =>
       api(
         id ? "tasks/" + id : "tasks",
-        { title, day, state, project },
+        { title, day, state, project, priority, note },
         id ? "PUT" : "POST",
       ),
     );
@@ -161,6 +199,80 @@ export default function Page() {
       state: (view === "inbox" ? "inbox" : "todo") as State,
       project: project?.id || null,
     };
+  }
+  const special = view === "notes" || view === "calendar" || view === "journal";
+  const primary: Editor =
+    view === "notes"
+      ? { kind: "notes" }
+      : view === "calendar"
+        ? { kind: "events" }
+        : { kind: "journal" };
+  const completed = list.filter((t) => t.state === "done").length;
+  function actionList(d: Data): Action[] {
+    return [
+      {
+        label: "Nueva tarea",
+        group: "Crear",
+        key: "T",
+        run: () => open(create()),
+      },
+      {
+        label: "Nueva nota",
+        group: "Crear",
+        key: "N",
+        run: () => launch({ kind: "notes" }),
+      },
+      {
+        label: "Nuevo evento",
+        group: "Crear",
+        key: "E",
+        run: () => launch({ kind: "events" }),
+      },
+      {
+        label: "Nuevo proyecto",
+        group: "Crear",
+        key: "P",
+        run: () => open(null),
+      },
+      {
+        label: "Nuevo asiento",
+        group: "Crear",
+        key: "A",
+        run: () => launch({ kind: "journal" }),
+      },
+      ...pages.map((p, i) => ({
+        label: p.name,
+        group: "Ir a",
+        key: String(i + 1),
+        run: () => select(p.id),
+      })),
+      ...d.notes.map((n) => ({
+        label: n.title,
+        extra: n.body + " " + n.notebook,
+        group: "Nota",
+        run: () => read(n.id),
+      })),
+      ...d.tasks.map((t) => ({
+        label: t.title,
+        group: "Tarea",
+        run: () => open(t),
+      })),
+      ...d.projects.map((p) => ({
+        label: p.name,
+        group: "Proyecto",
+        run: () => select(p.id),
+      })),
+      ...d.events.map((item) => ({
+        label: item.title,
+        group: "Evento",
+        run: () => launch({ kind: "events", item }),
+      })),
+      ...d.journal.map((j) => ({
+        label: j.title,
+        group: "Asiento",
+        run: () => select("journal"),
+      })),
+    ];
   }
   return (
     <div className={(dark ? "dark " : "") + (compact ? "compact" : "")}>
@@ -203,16 +315,20 @@ export default function Page() {
             <Moon />
             Tema {dark ? "claro" : "oscuro"}
           </button>
-          <a
-            href={
-              "data:application/json;charset=utf-8," +
-              encodeURIComponent(JSON.stringify(data))
-            }
-            download="praxis.json"
+          <button
+            onClick={() => {
+              const a = document.createElement("a");
+              a.href = URL.createObjectURL(
+                new Blob([JSON.stringify(data)], { type: "application/json" }),
+              );
+              a.download = "praxis.json";
+              a.click();
+              setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+            }}
           >
             <Download />
-            Exportar tareas y proyectos
-          </a>
+            Exportar espacio
+          </button>
           <button
             onClick={async () => {
               try {
@@ -233,74 +349,146 @@ export default function Page() {
           <button aria-label="Menú" onClick={() => collapse(!compact)}>
             <PanelLeft />
           </button>
-          <Search />
-          <input
-            ref={input}
-            placeholder="Buscar tareas   Ctrl K"
-            aria-label="Buscar tareas"
-            value={q}
-            onChange={(e) => search(e.target.value)}
-          />
-          <button className="primary" onClick={() => open(create())}>
+          <button className="find" onClick={commands}>
+            <Search />
+            Buscar <kbd>Ctrl K</kbd>
+          </button>
+          <button aria-label="Atajos de teclado" onClick={commands}>
+            <Command />
+          </button>
+          <button
+            className="primary"
+            onClick={() => (special ? launch(primary) : open(create()))}
+          >
             <Plus />
-            Nueva tarea
+            {special ? names[primary.kind] : "Nueva tarea"}
           </button>
         </header>
-        <div className="content" aria-busy={busy}>
+        <div key={view} className="content" aria-busy={busy}>
           <small>
             {new Intl.DateTimeFormat("es", { dateStyle: "full" }).format(
               new Date(),
             )}
           </small>
           <div className="line">
-            <h1>{q ? "Resultados" : title}</h1>
-            <button aria-pressed={!board} onClick={() => toggle(false)}>
-              <List />
-              Lista
-            </button>
-            <button aria-pressed={board} onClick={() => toggle(true)}>
-              <Columns3 />
-              Kanban
-            </button>
+            <h1>{title}</h1>
+            {!special && (
+              <>
+                <button aria-pressed={!board} onClick={() => toggle(false)}>
+                  <List />
+                  Lista
+                </button>
+                <button aria-pressed={board} onClick={() => toggle(true)}>
+                  <Columns3 />
+                  Kanban
+                </button>
+              </>
+            )}
           </div>
           {warning}
-          {!q && (
-            <form
-              className="quick"
-              onSubmit={(e) => {
-                e.preventDefault();
-                const field = e.currentTarget.elements.namedItem(
-                  "title",
-                ) as HTMLInputElement;
-                if (field.value.trim()) {
-                  const value = field.value;
-                  run(async () => {
-                    await api("tasks", create(value));
-                    field.value = "";
-                  });
-                }
-              }}
-            >
-              <Plus />
-              <input
-                required
-                name="title"
-                maxLength={240}
-                placeholder="Agregar una tarea y pulsar Enter"
-                aria-label="Agregar tarea"
-                disabled={busy}
+          {view === "notes" ? (
+            <Notes
+              key={noteId}
+              data={data}
+              id={noteId}
+              select={focusNote}
+              edit={launch}
+              open={open}
+              action={(n) =>
+                open({ ...create(n.title), note: n.id, project: n.project })
+              }
+            />
+          ) : view === "calendar" ? (
+            <Calendar data={data} edit={launch} open={open} />
+          ) : view === "journal" ? (
+            <Ledger entries={data.journal} />
+          ) : (
+            <>
+              {view === "day" && (
+                <Agenda data={data} day={date} edit={launch} />
+              )}
+              {project && (
+                <ProjectContext
+                  id={project.id}
+                  data={data}
+                  read={read}
+                  edit={launch}
+                />
+              )}
+              {list.length > 0 && (
+                <div className="progress">
+                  <progress value={completed} max={list.length} />
+                  <small>
+                    {completed} de {list.length} completadas
+                  </small>
+                </div>
+              )}
+              {
+                <form
+                  className="quick"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    const field = e.currentTarget.elements.namedItem(
+                      "title",
+                    ) as HTMLInputElement;
+                    if (field.value.trim()) {
+                      const value = field.value;
+                      run(async () => {
+                        await api("tasks", create(value));
+                        field.value = "";
+                      });
+                    }
+                  }}
+                >
+                  <Plus />
+                  <input
+                    required
+                    name="title"
+                    maxLength={240}
+                    placeholder="Agregar una tarea y pulsar Enter"
+                    aria-label="Agregar tarea"
+                    disabled={busy}
+                  />
+                </form>
+              }
+              <Board
+                tasks={list}
+                projects={projects}
+                board={board}
+                edit={open}
+                save={save}
               />
-            </form>
+            </>
           )}
-          <Board
-            tasks={list}
-            projects={projects}
-            board={board}
-            edit={open}
-            save={save}
-          />
+          <button className="hint" onClick={commands}>
+            <kbd>?</kbd> Ver atajos y acciones
+          </button>
         </div>
       </main>
+      {palette && (
+        <Commands items={actionList(data)} close={() => show(false)} />
+      )}
+      {record && (
+        <EditorModal
+          project={project?.id}
+          editor={record}
+          close={() => setRecord(null)}
+          busy={busy}
+          data={data}
+          error={error}
+          submit={(kind, body, id) =>
+            run(async () => {
+              const result = await api(
+                id ? kind + "/" + id : kind,
+                body,
+                id ? "PUT" : "POST",
+              );
+              setRecord(null);
+              if (!project && kind === "notes") read(result.id);
+            })
+          }
+        />
+      )}
       <dialog ref={dialog}>
         <form
           onSubmit={(e) => {
@@ -337,12 +525,55 @@ export default function Page() {
               <label>
                 Título
                 <input
+                  autoFocus
                   required
                   maxLength={240}
                   value={draft.title}
                   onChange={(e) => edit({ ...draft, title: e.target.value })}
                 />
               </label>
+              <label>
+                Prioridad
+                <select
+                  value={draft.priority || 0}
+                  onChange={(e) =>
+                    edit({ ...draft, priority: Number(e.target.value) })
+                  }
+                >
+                  <option value="0">Normal</option>
+                  <option value="1">Importante</option>
+                  <option value="2">Urgente</option>
+                </select>
+              </label>
+              {data.notes.length > 0 && (
+                <label>
+                  Nota de origen
+                  <select
+                    value={draft.note || ""}
+                    onChange={(e) =>
+                      edit({ ...draft, note: e.target.value || null })
+                    }
+                  >
+                    <option value="">Sin nota</option>
+                    {data.notes.map((n) => (
+                      <option key={n.id} value={n.id}>
+                        {n.title}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+              {draft.note && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    dialog.current?.close();
+                    read(draft.note!);
+                  }}
+                >
+                  Abrir nota de origen
+                </button>
+              )}
               <label>
                 Planificar para
                 <input
@@ -388,7 +619,7 @@ export default function Page() {
           ) : (
             <label>
               Nombre
-              <input name="name" required maxLength={80} />
+              <input autoFocus name="name" required maxLength={80} />
             </label>
           )}
           <button className="primary" disabled={busy}>

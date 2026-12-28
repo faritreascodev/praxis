@@ -7,12 +7,35 @@ export const states = {
 export type State = keyof typeof states;
 export type Task = {
   id?: string;
+  note?: string | null;
+  priority?: number;
   title: string;
   state: State;
   day: string | null;
   project: string | null;
 };
-export type Data = { tasks: Task[]; projects: { id: string; name: string }[] };
+type RecordBase = { id: string; title: string; project: string | null };
+export type Note = RecordBase & {
+  body: string;
+  notebook: string;
+  pinned: boolean;
+  links: string[];
+  updated: string;
+};
+export type Block = RecordBase & { day: string; starts: string; ends: string };
+export type Entry = RecordBase & {
+  day: string;
+  debit: string;
+  credit: string;
+  cents: number;
+};
+export type Data = {
+  notes: Note[];
+  events: Block[];
+  journal: Entry[];
+  tasks: Task[];
+  projects: { id: string; name: string }[];
+};
 export function today() {
   const d = new Date();
   return new Date(+d - d.getTimezoneOffset() * 60000)

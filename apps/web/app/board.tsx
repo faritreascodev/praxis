@@ -32,7 +32,12 @@ export default function Board({
           <span className={t.state}>{t.title}</span>
           <small>
             {projects.find((p) => p.id === t.project)?.name}{" "}
-            {!board && states[t.state]}
+            {!board && states[t.state]}{" "}
+            {!!t.priority && (
+              <b className="priority">
+                {t.priority === 2 ? "Urgente" : "Importante"}
+              </b>
+            )}
           </small>
         </button>
         {t.day && (
