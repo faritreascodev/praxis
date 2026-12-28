@@ -1,0 +1,81 @@
+.history {
+  width: min(900px, 95vw);
+  padding: 22px;
+}
+.history h2 {
+  font-size: 19px;
+  letter-spacing: -0.03em;
+}
+.timeGrid {
+  display: grid;
+  grid-template-columns: 242px minmax(0, 1fr);
+  border-block: 1px solid var(--line);
+  margin: 8px 0 16px;
+}
+.versions,
+.versionBody {
+  overflow: auto;
+  height: min(52vh, 510px);
+  padding: 12px 8px;
+}
+.versions {
+  border-right: 1px solid var(--line);
+}
+.versions button {
+  padding: 12px;
+  display: block;
+  width: 100%;
+  margin-bottom: 4px;
+}
+.versions button[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  box-shadow: inset 3px 0 var(--accent);
+}
+.versions small {
+  font-size: 12px;
+  margin: 5px 0;
+}
+.versions span {
+  font-size: 13px;
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.versionBody {
+  padding: 24px;
+  overflow-wrap: anywhere;
+}
+.versionBody .prose {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+.restoreBar small {
+  flex: 1;
+}
+@media (max-width: 700px) {
+  .history {
+    padding: 14px;
+  }
+  .timeGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .versions {
+    height: auto;
+    display: flex;
+    border-right: none;
+    border-bottom: 1px solid var(--line);
+  }
+  .versions button {
+    flex: none;
+    width: 188px;
+  }
+  .versionBody {
+    height: 34dvh;
+    padding: 14px;
+  }
+  .restoreBar small {
+    flex-basis: 100%;
+    margin-bottom: 10px;
+  }
+}

@@ -16,7 +16,7 @@ import {
   Columns3,
   List,
 } from "lucide-react";
-import { api, Data, Task, State, today } from "./model";
+import { api, Note, Data, Task, State, today } from "./model";
 import { Discover } from "./discover";
 import { Login } from "./login";
 import { Navigation } from "./navigation";
@@ -136,6 +136,20 @@ export default function Page() {
   function launch(editor: Editor) {
     fail("");
     setRecord(editor);
+  }
+  function updateNote(note: Note) {
+    set((prev) =>
+      prev
+        ? {
+            ...prev,
+            notes: [note, ...prev.notes.filter((n) => n.id !== note.id)].sort(
+              (a, b) =>
+                Number(b.pinned) - Number(a.pinned) ||
+                Date.parse(b.updated) - Date.parse(a.updated),
+            ),
+          }
+        : prev,
+    );
   }
   function read(id: string) {
     focusNote(id);
@@ -405,6 +419,10 @@ export default function Page() {
             />
           ) : view === "notes" ? (
             <Notes
+              accept={(n) => {
+                updateNote(n);
+                read(n.id);
+              }}
               explore={explore}
               net={net}
               visit={visit}
@@ -514,21 +532,7 @@ export default function Page() {
               return;
             }
             if (note) {
-              set((prev) =>
-                prev
-                  ? {
-                      ...prev,
-                      notes: [
-                        note,
-                        ...prev.notes.filter((n) => n.id !== note.id),
-                      ].sort(
-                        (a, b) =>
-                          Number(b.pinned) - Number(a.pinned) ||
-                          Date.parse(b.updated) - Date.parse(a.updated),
-                      ),
-                    }
-                  : prev,
-              );
+              updateNote(note);
               if (!project) read(note.id);
             }
           }}

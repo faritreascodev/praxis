@@ -11,8 +11,11 @@ import {
 import type { Network, Point } from "./network";
 import { Data, Note, Task } from "./model";
 import type { Editor } from "./records";
-const Markdown = lazy(() => import("react-markdown"));
+import { NoteBody } from "./note-body";
+import { History } from "lucide-react";
+const Versions = lazy(() => import("./history"));
 export default function Notes({
+  accept,
   explore,
   net,
   visit,
@@ -23,6 +26,7 @@ export default function Notes({
   action,
   open,
 }: {
+  accept: (note: Note) => void;
   explore: (id: string) => void;
   net: Network;
   visit: (p: Point) => void;
@@ -33,6 +37,7 @@ export default function Notes({
   action: (n: Note) => void;
   open: (t: Task) => void;
 }) {
+  const [history, showHistory] = useState(false);
   const [book, filter] = useState(""),
     [q, search] = useState("");
   useEffect(() => {
@@ -103,27 +108,27 @@ export default function Notes({
               <GraphIcon />
               Ver grafo
             </button>
+            <button onClick={() => showHistory(true)}>
+              <History />
+              Historial
+            </button>
           </div>
-          <div className="prose">
-            <Suspense fallback={<p>{current.body}</p>}>
-              <Markdown
-                skipHtml
-                disallowedElements={["img"]}
-                components={{
-                  a: ({ href, children }) =>
-                    href && /^https?:\/\//i.test(href) ? (
-                      <a href={href} rel="noreferrer noopener" target="_blank">
-                        {children}
-                      </a>
-                    ) : (
-                      <span>{children}</span>
-                    ),
+          <NoteBody body={current.body} />
+          {history && (
+            <Suspense fallback={<small>Abriendo historial…</small>}>
+              <Versions
+                note={current}
+                data={data}
+                close={() => showHistory(false)}
+                accept={(n) => {
+                  showHistory(false);
+                  filter("");
+                  search("");
+                  accept(n);
                 }}
-              >
-                {current.body}
-              </Markdown>
+              />
             </Suspense>
-          </div>
+          )}
           <h4>
             <Link2 />
             Conexiones
