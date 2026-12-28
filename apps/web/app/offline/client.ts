@@ -5,6 +5,7 @@ import {
   find,
   headers,
   operation,
+  paid,
   rebuild,
   refused,
   relation,
@@ -48,10 +49,15 @@ function publish(changes: Partial<Status>) {
 let live: Data | undefined;
 let refresh: ((value: Data | null) => void) | undefined;
 const api = "/api/v1/";
+// Identifies this window, so that it does not react to its own changes.
+const client = crypto.randomUUID();
 const timeout = () => AbortSignal.timeout(10000);
 const expired = (d: Data) => Date.parse(d.expires) <= Date.now();
 const unauthorised = () => new Response(null, { status: 401 });
-const scoped = (owner: string) => ({ "X-Praxis-Owner": owner });
+const scoped = (owner: string) => ({
+  "X-Praxis-Owner": owner,
+  "X-Praxis-Client": client,
+});
 function display(local: Local, offline: boolean) {
   if (!offline) {
     delay = 4000;
@@ -70,6 +76,7 @@ function display(local: Local, offline: boolean) {
 }
 async function lock() {
   live = undefined;
+  unwatch();
   await vault.lock().catch(() => {});
   publish(initialState());
 }
@@ -86,13 +93,21 @@ async function active() {
   if (!id || (live && live.owner !== id)) return;
   return vault.load(id);
 }
-async function space(owner?: string) {
+// With a known copy the server only answers when there is something new.
+async function space(owner?: string, known?: Data) {
   if (!owner && !navigator.onLine) throw TypeError("offline");
   const result = await fetch(api + "workspace", {
-    headers: owner ? scoped(owner) : {},
+    headers: {
+      ...(owner ? scoped(owner) : {}),
+      ...(known?.version ? { "If-None-Match": `"${known.version}"` } : {}),
+    },
     signal: timeout(),
   });
   if (result.status === 401) return null;
+  if (known && result.status === 304) {
+    known.expires = result.headers.get("X-Praxis-Expires") ?? known.expires;
+    return known;
+  }
   if (!result.ok) throw TypeError("unavailable");
   return (await result.json()) as Data;
 }
@@ -101,7 +116,10 @@ export async function workspace() {
     let server: Data | null;
     try {
       if (!navigator.onLine) throw TypeError("offline");
-      server = await space(live?.owner);
+      server = await space(
+        live?.owner,
+        status.pending || status.conflict ? undefined : live,
+      );
     } catch {
       const local = await active();
       if (!local || expired(local.data)) {
@@ -120,14 +138,18 @@ export async function workspace() {
       await lock();
       throw Error("Acceso denegado. Inicia sesión.");
     }
+    const same = server === live;
     live = server;
+    watch();
     const local = await vault.load(server.owner).catch(() => undefined);
     if (!local) {
       if (await vault.active().catch(() => false)) await vault.lock();
       publish(initialState());
       return server;
     }
-    rebuild(local, server);
+    // Another tab may have queued changes over the same picture.
+    if (!same || local.queue.length || local.data.version !== server.version)
+      rebuild(local, same ? ((await space(server.owner)) ?? server) : server);
     if (!local.queue.length) local.confirmed = Date.now();
     await vault.write(local);
     display(local, false);
@@ -199,7 +221,7 @@ async function send(
 ) {
   return fetch(api + c.path, {
     method: c.method,
-    headers: headers(d.owner, c),
+    headers: { ...headers(d.owner, c), "X-Praxis-Client": client },
     body: c.method === "DELETE" ? undefined : JSON.stringify(c.body),
     signal: signal || timeout(),
     keepalive,
@@ -318,6 +340,7 @@ export class RequestError extends Error {
   }
 }
 let running = false;
+let again = false;
 let timer: ReturnType<typeof setTimeout> | undefined;
 let delay = 4000;
 function schedule() {
@@ -329,7 +352,11 @@ function schedule() {
   delay = Math.min(60000, delay * 2);
 }
 export async function sync(choice?: Choice, name?: string) {
-  if (running || !live || !status.enabled) return;
+  if (!live || !status.enabled) return;
+  if (running) {
+    again = true;
+    return;
+  }
   clearTimeout(timer);
   timer = undefined;
   running = true;
@@ -339,10 +366,20 @@ export async function sync(choice?: Choice, name?: string) {
       const local = await active();
       if (!local) return;
       const owner = local.data.owner;
-      const remote = await space(owner);
+      const idle = !choice && !local.queue.length && !local.blocked;
+      const remote = await space(owner, idle ? local.data : undefined);
       if (!remote) {
         await lock();
         refresh?.(null);
+        return;
+      }
+      if (idle) {
+        if (remote !== local.data) rebuild(local, remote);
+        local.confirmed = Date.now();
+        await vault.write(local);
+        display(local, false);
+        refresh?.(local.data);
+        watch();
         return;
       }
       if (choice && status.conflict?.change.key === local.blocked?.change.key) {
@@ -367,6 +404,11 @@ export async function sync(choice?: Choice, name?: string) {
             refresh?.(null);
             return;
           }
+          if (paid(latest, change)) {
+            local.queue.shift();
+            await vault.write(local);
+            continue;
+          }
           const other = change.path.startsWith("connections")
             ? relation(latest, change)
             : find(latest, change.path, change.id);
@@ -388,6 +430,7 @@ export async function sync(choice?: Choice, name?: string) {
       display(local, false);
       refresh?.(local.data);
       channel?.postMessage("updated");
+      watch();
     });
   } catch (e) {
     const offline = e instanceof TypeError || e instanceof DOMException;
@@ -401,19 +444,77 @@ export async function sync(choice?: Choice, name?: string) {
   } finally {
     running = false;
     publish({ syncing: false });
+    if (again) {
+      again = false;
+      void sync();
+    }
   }
+}
+// Brings what other devices changed. Nothing travels when this copy is current.
+async function pull() {
+  if (!live || !navigator.onLine) return;
+  if (status.enabled) return sync();
+  const before = live;
+  try {
+    const data = await workspace();
+    if (data !== before) refresh?.(data);
+  } catch (e) {
+    if ((e as Error).message.startsWith("Acceso denegado")) refresh?.(null);
+  }
+}
+let stream: EventSource | undefined;
+let soon: ReturnType<typeof setTimeout> | undefined;
+let retry: ReturnType<typeof setTimeout> | undefined;
+// Only the visible window listens. A hidden one catches up when it is opened again.
+function watch() {
+  if (stream || !refresh || !live || document.hidden || !navigator.onLine)
+    return;
+  clearTimeout(retry);
+  stream = new EventSource(api + "changes?client=" + client);
+  stream.onmessage = (e) => {
+    const { version, by } = JSON.parse(e.data) as {
+      version: number;
+      by?: string;
+    };
+    if (by === client || version === live?.version) return;
+    clearTimeout(soon);
+    soon = setTimeout(() => void pull(), 200);
+  };
+  stream.onerror = () => {
+    if (stream?.readyState !== EventSource.CLOSED) return;
+    unwatch();
+    // Asking for the space tells apart a closed session from a server that is away.
+    retry = setTimeout(() => void pull().then(watch), 15000);
+  };
+}
+function unwatch() {
+  stream?.close();
+  stream = undefined;
+  clearTimeout(soon);
+  clearTimeout(retry);
 }
 let channel: BroadcastChannel | undefined;
 export function listen(update: (data: Data | null) => void) {
   refresh = update;
-  const disconnected = () => publish({ offline: true });
+  const disconnected = () => {
+    unwatch();
+    publish({ offline: true });
+  };
+  const visible = () => {
+    if (document.hidden) unwatch();
+    else void pull().then(watch);
+  };
   const connected = () => {
     if (status.enabled) void sync();
-    else publish({ offline: false });
+    else {
+      publish({ offline: false });
+      void pull();
+    }
   };
   if (!navigator.onLine) disconnected();
   window.addEventListener("offline", disconnected);
   window.addEventListener("online", connected);
+  document.addEventListener("visibilitychange", visible);
   if ("BroadcastChannel" in window) {
     channel = new BroadcastChannel("praxis-sync");
     channel.onmessage = async (e) => {
@@ -432,6 +533,8 @@ export function listen(update: (data: Data | null) => void) {
   return () => {
     window.removeEventListener("offline", disconnected);
     window.removeEventListener("online", connected);
+    document.removeEventListener("visibilitychange", visible);
+    unwatch();
     channel?.close();
     channel = undefined;
     refresh = undefined;

@@ -24,6 +24,8 @@ export const rhythms: Record<Plan["repeat"], string> = {
   yearly: "Cada año",
 };
 const owed = (a: Account) => a.kind === "card" || a.kind === "loan";
+export const isDebt = (a: Account) =>
+  a.kind === "loan" || a.kind === "receivable";
 export const spendable = (a: Account) => a.kind === "cash" || a.kind === "bank";
 
 // Balances are always computed from the opening amount and the movements up to a day.
@@ -112,6 +114,94 @@ export function occurrenceAfter(
     if (day > base) return day;
   }
 }
+// The n-th date of a series, counted from its origin.
+function nthDate(origin: string, rule: Plan["repeat"], n: number) {
+  if (rule === "weekly" || rule === "biweekly")
+    return addDays(origin, n * (rule === "weekly" ? 7 : 14));
+  if (rule === "semimonthly") {
+    let d = occurrenceAfter(origin, rule);
+    for (let i = 0; i < n; i++) d = occurrenceAfter(origin, rule, d);
+    return d;
+  }
+  const [y, m, d] = origin.split("-").map(Number);
+  const first = new Date(
+    Date.UTC(y, m - 1 + n * { monthly: 1, quarterly: 3, yearly: 12 }[rule], 1),
+  );
+  const [fy, fm] = [first.getUTCFullYear(), first.getUTCMonth() + 1];
+  return date(fy, fm, Math.min(d, lastDay(fy, fm)));
+}
+// What a debt was, what has been paid and what is left. Dated payments count from the moment they are written.
+export function debtOf(data: Data, a: Account) {
+  let total = a.opening,
+    paid = 0;
+  const payments: Movement[] = [];
+  for (const m of data.movements) {
+    if (m.account !== a.id && m.target !== a.id) continue;
+    const into = m.target === a.id || m.kind === "income";
+    // Money that enters a loan pays it. Money that leaves a receivable collects it.
+    if (into === (a.kind !== "receivable")) {
+      paid += m.cents;
+      payments.push(m);
+    } else total += m.cents;
+  }
+  return { total, paid, left: Math.max(0, total - paid), payments };
+}
+export type Installment = {
+  // Zero is a debt with a date and no installments.
+  n: number;
+  day: string;
+  cents: number;
+  payment?: Movement;
+};
+// Marked installments keep their payment. The rest share what is left, so extra payments shorten the end.
+export function schedule(data: Data, a: Account): Installment[] {
+  const { total, left, payments } = debtOf(data, a);
+  if (!a.due) return [];
+  if (!a.installments || !a.repeat)
+    return left ? [{ n: 0, day: a.due, cents: left }] : [];
+  const share = Math.ceil(total / a.installments);
+  const marked = new Map(
+    payments.filter((m) => m.debt === a.id).map((m) => [m.installment, m]),
+  );
+  const list: Installment[] = Array.from({ length: a.installments }, (_, i) => {
+    const payment = marked.get(i + 1);
+    return {
+      n: i + 1,
+      day: nthDate(a.due!, a.repeat!, i),
+      cents: payment?.cents ?? 0,
+      payment,
+    };
+  });
+  let rest = left;
+  const open = list.filter((x) => !x.payment);
+  open.forEach((x, i) => {
+    x.cents = i === open.length - 1 ? rest : Math.min(share, rest);
+    rest -= x.cents;
+  });
+  return list;
+}
+export function dueInstallments(data: Data, until: string) {
+  return data.accounts
+    .filter(
+      (a) =>
+        isDebt(a) &&
+        a.state === "active" &&
+        // A recurring transfer already announces these payments.
+        !data.plans.some(
+          (p) =>
+            p.state === "active" &&
+            p.kind === "transfer" &&
+            (p.account === a.id || p.target === a.id),
+        ),
+    )
+    .flatMap((debt) =>
+      schedule(data, debt)
+        .filter((x) => !x.payment && x.cents > 0 && x.day <= until)
+        .map((x) => ({ ...x, debt })),
+    )
+    .sort((x, y) => x.day.localeCompare(y.day));
+}
+
 // Occurrences still to be recorded, up to and including a day.
 export function pendingDates(p: Plan, until: string) {
   const days: string[] = [];
@@ -152,6 +242,9 @@ export function forecast(data: Data, today: string) {
     if (into) income += m.cents;
   };
   for (const { plan } of pending(data, end)) move(plan);
+  for (const { debt, cents } of dueInstallments(data, end))
+    if (debt.kind === "loan") expense += cents;
+    else income += cents;
   for (const m of data.movements) if (m.day > today && m.day <= end) move(m);
   return { available, income, expense, end: available + income - expense };
 }

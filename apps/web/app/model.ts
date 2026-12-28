@@ -153,6 +153,9 @@ export type Account = Item & {
   due: string | null;
   state: "active" | "archived";
   detail: string;
+  party?: string | null;
+  installments?: number | null;
+  repeat?: Plan["repeat"] | null;
 };
 export type Category = Item & {
   kind: "expense" | "income";
@@ -171,6 +174,8 @@ type Flow = Item & {
 export type Movement = Flow & {
   plan?: string | null;
   occurrence?: string | null;
+  debt?: string | null;
+  installment?: number | null;
 };
 export type Plan = Flow & {
   repeat:
@@ -194,6 +199,7 @@ export type Data = {
   reviews: Review[];
   owner: string;
   expires: string;
+  version?: number;
   connections: import("./network").Relation[];
   notes: Note[];
   events: Block[];
@@ -243,7 +249,9 @@ export async function api(
                   ? "Ya existe una categoría con ese nombre o cambió en otra pestaña."
                   : path.startsWith("accounts/") && method === "DELETE"
                     ? "Esta cuenta tiene movimientos. Archívala para conservar el historial."
-                    : "Este registro cambió en otra pestaña. Actualiza antes de editar."
+                    : path === "movements"
+                      ? "Esa cuota ya estaba pagada."
+                      : "Este registro cambió en otro dispositivo o pestaña. Ya tienes la versión nueva: ábrelo otra vez para editar."
           : "No se pudo realizar la operación. Revisa los datos y la conexión.",
     );
   if (response.status !== 204) return response.json();

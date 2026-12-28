@@ -49,6 +49,7 @@ export function complete(data: Data): Data {
 }
 // Values the server fills in when a creation leaves them out.
 const flow = { target: null, category: null, project: null, detail: "" };
+const free = { debt: null, installment: null };
 const defaults: Partial<Record<Collection, Payload>> = {
   accounts: {
     opening: 0,
@@ -56,9 +57,12 @@ const defaults: Partial<Record<Collection, Payload>> = {
     due: null,
     state: "active",
     detail: "",
+    party: "",
+    installments: null,
+    repeat: null,
   },
   categories: { budget_cents: null },
-  movements: flow,
+  movements: { ...flow, ...free },
   plans: { ...flow, until: null, auto: false, state: "active", settled: null },
 };
 const reference: Partial<Record<Collection, string>> = {
@@ -90,6 +94,17 @@ function discard(local: Local, kind: Collection, id: string) {
   );
   local.positions = local.positions.filter((p) => p.id !== id);
 }
+// Another device already paid this installment, so there is nothing left to send.
+export const paid = (d: Data, c: Change) =>
+  c.path === "movements" &&
+  c.method === "POST" &&
+  !!c.body.debt &&
+  d.movements.some(
+    (m) =>
+      m.id !== c.id &&
+      m.debt === c.body.debt &&
+      m.installment === c.body.installment,
+  );
 // The same refusals the server would give, so an offline change does not end in a conflict.
 export function refused(d: Data, c: Change) {
   const [kind] = c.path.split("/");
@@ -97,6 +112,7 @@ export function refused(d: Data, c: Change) {
     return [...d.movements, ...d.plans].some(
       (m) => m.account === c.id || m.target === c.id,
     );
+  if (paid(d, c)) return true;
   if (kind === "categories" && c.method !== "DELETE")
     return d.categories.some(
       (x) =>

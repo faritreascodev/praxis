@@ -4,11 +4,14 @@ import {
   balances,
   budgets,
   byCategory,
+  debtOf,
+  dueInstallments,
   flowOf,
   forecast,
   inMonth,
   occurrenceAfter,
   pendingDates,
+  schedule,
   shiftMonth,
 } from "../app/finance.ts";
 import { notices, summary } from "../app/metrics.ts";
@@ -16,10 +19,11 @@ import {
   apply,
   complete,
   operation,
+  paid,
   refused,
   type Local,
 } from "../app/offline/operations.ts";
-import type { Data, Movement, Plan } from "../app/model.ts";
+import type { Account, Data, Movement, Plan } from "../app/model.ts";
 
 const move = (m: object) =>
   ({
@@ -145,6 +149,67 @@ test("budgets, categories and notices use the current month", () => {
     ["money", "money"],
   );
   assert.equal(summary(data, "month", "2027-01-10").money, -1400);
+});
+test("installments share what is left and extra payments shorten the end", () => {
+  const loan = {
+    id: "loan",
+    kind: "loan",
+    title: "Laptop",
+    opening: 10000,
+    installments: 3,
+    repeat: "monthly",
+    due: "2027-01-31",
+    state: "active",
+  };
+  const pay = (cents: number, installment: number | null = null) => ({
+    id: crypto.randomUUID(),
+    kind: "transfer",
+    account: "bank",
+    target: "loan",
+    day: "2027-01-05",
+    cents,
+    debt: installment ? "loan" : null,
+    installment,
+  });
+  const with_ = (...movements: object[]) =>
+    ({
+      accounts: [{ id: "bank", kind: "bank", opening: 20000 }, loan],
+      plans: [],
+      movements,
+    }) as unknown as Data;
+  const view = (d: Data) =>
+    schedule(d, d.accounts[1]).map((x) => [x.day, x.cents, !!x.payment]);
+  assert.deepEqual(view(with_()), [
+    ["2027-01-31", 3334, false],
+    ["2027-02-28", 3334, false],
+    ["2027-03-31", 3332, false],
+  ]);
+  assert.deepEqual(view(with_(pay(3334, 1), pay(5000))), [
+    ["2027-01-31", 3334, true],
+    ["2027-02-28", 1666, false],
+    ["2027-03-31", 0, false],
+  ]);
+  assert.equal(debtOf(with_(pay(10000)), loan as Account).left, 0);
+  // The month ends with one installment less, and a paid one is not announced again.
+  assert.equal(forecast(with_(), "2027-01-10").end, 20000 - 3334);
+  assert.equal(forecast(with_(pay(3334, 1)), "2027-01-10").end, 20000 - 3334);
+  assert.deepEqual(
+    dueInstallments(with_(pay(3334, 1)), "2027-02-28").map((x) => x.n),
+    [2],
+  );
+  // Money lent works the other way round.
+  const lent = {
+    accounts: [
+      { ...loan, kind: "receivable", installments: null, repeat: null },
+    ],
+    plans: [],
+    movements: [{ ...pay(4000), account: "loan", target: "bank" }],
+  } as unknown as Data;
+  assert.equal(schedule(lent, lent.accounts[0])[0].cents, 6000);
+  // Another device already paid it.
+  const change = operation(with_(), "movements", "POST", pay(3334, 1));
+  assert.ok(paid(with_(pay(3334, 1)), change));
+  assert.ok(!paid(with_(pay(3334, 2)), change));
 });
 test("offline confirmation records once and protects used accounts", () => {
   const local = space({ plans: [plan({ day: "2027-01-05", cents: 900 })] });

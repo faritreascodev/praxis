@@ -8,7 +8,7 @@ import {
   weekStart,
   type Period,
 } from "./dates.ts";
-import { budgets, flowOf, pending } from "./finance.ts";
+import { budgets, dueInstallments, flowOf, pending } from "./finance.ts";
 
 // Progress comes from the measured results, never from the number of finished tasks.
 export function goalProgress(g: Goal): number | null {
@@ -132,6 +132,25 @@ export function notices(data: Data, today: string, now: Date): Notice[] {
         text:
           "Por confirmar" + (day < today ? " desde el " + show(day) : " hoy"),
       });
+  const owing = new Set<string>();
+  for (const { debt, day } of dueInstallments(data, addDays(today, 3))) {
+    // One notice per debt, about its oldest date.
+    if (owing.has(debt.id) || (debt.kind === "receivable" && day > today))
+      continue;
+    owing.add(debt.id);
+    list.push({
+      id: debt.id,
+      kind: "debts",
+      title: debt.title,
+      text:
+        (debt.kind === "loan" ? "Pago " : "Cobro ") +
+        (day < today
+          ? "atrasado desde el " + show(day)
+          : day === today
+            ? "para hoy"
+            : "el " + show(day)),
+    });
+  }
   for (const { category, spent } of budgets(data, today.slice(0, 7)))
     if (spent > category.budget_cents)
       list.push({
