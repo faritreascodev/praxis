@@ -52,6 +52,10 @@ const expired = (d: Data) => Date.parse(d.expires) <= Date.now();
 const unauthorised = () => new Response(null, { status: 401 });
 const scoped = (owner: string) => ({ "X-Praxis-Owner": owner });
 function display(local: Local, offline: boolean) {
+  if (!offline) {
+    delay = 4000;
+    clearTimeout(timer);
+  }
   live = local.data;
   publish({
     enabled: true,
@@ -81,7 +85,7 @@ async function active() {
   return vault.load(id);
 }
 async function space(owner?: string) {
-  if (!navigator.onLine) throw TypeError("offline");
+  if (!owner && !navigator.onLine) throw TypeError("offline");
   const result = await fetch(api + "workspace", {
     headers: owner ? scoped(owner) : {},
     signal: timeout(),
@@ -106,6 +110,7 @@ export async function workspace() {
         );
       }
       display(local, true);
+      schedule();
       return local.data;
     }
     if (!server) {
@@ -221,7 +226,7 @@ export async function mutate(
       } catch {
         /* enqueue the same operation on transport failure */
       }
-      if (result && result.status < 500) {
+      if (result && result.status !== 429 && result.status < 500) {
         if (!result.ok) return result;
         if (path.startsWith("notes")) {
           const note: Note = await result.clone().json();
@@ -248,7 +253,7 @@ export async function mutate(
     await vault.write(local);
     display(local, !navigator.onLine || !local.blocked);
     channel?.postMessage("queued");
-    if (navigator.onLine) schedule();
+    schedule();
     return Response.json(result, {
       status: 202,
       headers: { "X-Praxis-Local": "1" },
@@ -270,12 +275,14 @@ export async function positions() {
 }
 let running = false;
 let timer: ReturnType<typeof setTimeout> | undefined;
+let delay = 4000;
 function schedule() {
   clearTimeout(timer);
-  timer = setTimeout(() => void sync(), 4000);
+  timer = setTimeout(() => void sync(), delay);
+  delay = Math.min(60000, delay * 2);
 }
 export async function sync(choice?: Choice, name?: string) {
-  if (!navigator.onLine || running || !live || !status.enabled) return;
+  if (running || !live || !status.enabled) return;
   running = true;
   publish({ syncing: true, error: undefined });
   try {
@@ -302,7 +309,8 @@ export async function sync(choice?: Choice, name?: string) {
           refresh?.(null);
           return;
         }
-        if (result.status >= 500) throw TypeError("unavailable");
+        if (result.status === 429 || result.status >= 500)
+          throw TypeError("unavailable");
         if (!result.ok) {
           const latest = await space(owner);
           if (!latest) {
@@ -340,7 +348,7 @@ export async function sync(choice?: Choice, name?: string) {
         ? "No se pudo conectar. Reintentaremos automáticamente."
         : (e as Error).message,
     });
-    if (offline && navigator.onLine) schedule();
+    if (offline) schedule();
   } finally {
     running = false;
     publish({ syncing: false });
