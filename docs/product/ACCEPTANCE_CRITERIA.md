@@ -38,3 +38,12 @@
 - La previsión de fin de mes parte de banco y efectivo y suma solo lo pendiente.
 - Una cuenta con movimientos no se puede eliminar. Otra cuenta de usuario no puede usarla.
 - Se puede empezar y anotar gastos sin conexión. Al volver la red se guardan una vez.
+
+## Extractos del banco
+
+- Lee archivos con líneas previas, punto y coma, acentos de Windows, coma decimal y columnas separadas de débito y crédito.
+- Muestra todas las líneas antes de guardar. Las filas que no se entienden se indican con su número y motivo.
+- Lo ya anotado queda sin marcar. Importar el mismo archivo otra vez no duplica.
+- El sueldo que aparece en el extracto resuelve su fecha recurrente y no se registra dos veces.
+- Cambiar la categoría de un comercio la aplica a sus otras líneas sin tocar lo ya decidido.
+- Si el extracto trae saldo, se compara con el de PRAXIS. El saldo inicial solo cambia con la casilla marcada.

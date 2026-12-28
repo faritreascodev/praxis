@@ -55,3 +55,7 @@ Los saldos no se guardan. Se calculan desde opening y los movimientos. En card y
 GET /workspace registra antes las fechas vencidas de los recurrentes con auto. Cada fecha se registra una vez aunque coincidan varias peticiones. Con auto en false, el cliente resuelve la fecha pendiente más antigua con PUT /plans/{id}/occurrences/{day} y el importe real, o la omite con skip. Los campos plan, occurrence y settled son de solo lectura.
 
 DELETE /accounts/{id} responde 409 si la cuenta tiene movimientos o recurrentes. Se debe archivar. POST /journal sigue disponible para asientos manuales, que no cambian el saldo de las cuentas.
+
+## Ampliación 014
+
+La importación de extractos usa POST /import con movements. Cada movimiento puede llevar plan y occurrence para indicar qué fecha de un recurrente cubre. El siguiente GET /workspace da esa fecha por resuelta, también en series con confirmación o en pausa. Un id repetido se ignora y no cuenta en added.

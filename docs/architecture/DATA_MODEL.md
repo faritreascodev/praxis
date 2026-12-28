@@ -94,3 +94,7 @@ erDiagram
 ```
 
 La clave de espacio, recurrente y fecha impide registrar dos veces el mismo pago. La clave foránea de categoría incluye el tipo. Una meta de ahorro es una cuenta con target_cents y due. Ver [ADR 006](../adr/006-money.md).
+
+## Migración 014
+
+Reemplaza post_due. Antes de registrar pagos, adelanta settled en las series cuya siguiente fecha ya tiene un movimiento importado. No cambia tablas ni datos.

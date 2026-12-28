@@ -10,7 +10,7 @@ Espacio personal en español para conectar objetivos, trabajo, aprendizaje, háb
 - **Tareas** con plan, fecha límite, pasos, prioridad y repetición. Al completar una recurrente aparece la siguiente.
 - **Objetivos** por año con resultados clave. El avance sale de las mediciones, no de las tareas cerradas.
 - **Aprendizaje** con biblioteca, importación CSV con vista previa y competencias. Terminar un curso no sube el nivel. Lo hace la evidencia.
-- **Dinero** registra tu sueldo en su fecha, tus gastos, tarjetas, deudas y metas de ahorro. Muestra lo disponible, lo que queda de cada presupuesto y la previsión de fin de mes.
+- **Dinero** registra tu sueldo en su fecha, tus gastos, tarjetas, deudas y metas de ahorro. Muestra lo disponible, lo que queda de cada presupuesto y la previsión de fin de mes. Importa el extracto CSV del banco, sugiere categorías y no repite lo que ya anotaste.
 - **Enfoque** mide sesiones sin solapes. **Hábitos** y **Revisiones** cierran la semana.
 - **Modo offline** permite trabajar sin red y resolver conflictos al volver.
 - **Datos y ajustes** contiene la papelera, la copia, la importación y el cambio de contraseña.
