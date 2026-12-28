@@ -1,6 +1,7 @@
 import { defineConfig } from "@playwright/test";
 process.env.TEST_PASSWORD ||= crypto.randomUUID();
 export default defineConfig({
+  testDir: "./tests",
   use: {
     baseURL: "http://localhost:3100",
     channel: process.env.BROWSER_CHANNEL,

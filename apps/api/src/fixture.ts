@@ -22,4 +22,10 @@ await provision(db, {
   email: "positions@example.org",
   password: process.env.TEST_PASSWORD,
 });
-app(db).listen(4111, "127.0.0.1");
+if (process.env.FIXTURE_PORT)
+  for (const engine of ["chromium", "firefox", "webkit"])
+    await provision(db, {
+      email: engine + "@example.org",
+      password: process.env.TEST_PASSWORD,
+    });
+app(db).listen(Number(process.env.FIXTURE_PORT || 4111), "127.0.0.1");
