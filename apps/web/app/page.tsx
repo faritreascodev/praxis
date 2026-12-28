@@ -14,13 +14,11 @@ import {
   Search,
   Columns3,
   List,
-  LogOut,
-  Moon,
-  Folder,
-  X,
-  Download,
 } from "lucide-react";
-import { api, Data, Task, State, states, today } from "./model";
+import { api, Data, Task, State, today } from "./model";
+import { Login } from "./login";
+import { Navigation } from "./navigation";
+import { TaskEditor } from "./task-editor";
 import Board from "./board";
 import { Commands, type Command as Action } from "./commands";
 import { useShortcuts } from "./shortcuts";
@@ -68,6 +66,11 @@ export default function Page() {
       const message = (e as Error).message;
       if (message.startsWith("Acceso")) {
         set(null);
+        setRecord(null);
+        show(false);
+        edit(null);
+        go("day");
+        focusNote("");
         dialog.current?.close();
         if (!action) return;
       }
@@ -111,60 +114,25 @@ export default function Page() {
   const warning = error && <p role="alert">{error}</p>;
   if (!data)
     return (
-      <main className="login">
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            const values = Object.fromEntries(new FormData(e.currentTarget));
-            run(() => api("login", values));
-          }}
-        >
-          {brand}
-          <h1>Iniciar sesión</h1>
-          {warning}
-          {data === undefined ? (
-            <button disabled={busy} type="button" onClick={() => run()}>
-              {busy ? "Conectando…" : "Reintentar"}
-            </button>
-          ) : (
-            <>
-              <label>
-                Correo electrónico
-                <input
-                  type="email"
-                  name="email"
-                  required
-                  autoComplete="username"
-                />
-              </label>
-              <label>
-                Contraseña
-                <input
-                  type="password"
-                  name="password"
-                  minLength={12}
-                  maxLength={128}
-                  required
-                  autoComplete="current-password"
-                />
-              </label>
-              <button className="primary" disabled={busy}>
-                {busy ? "Entrando…" : "Entrar"}
-              </button>
-            </>
-          )}
-        </form>
-      </main>
+      <Login
+        brand={brand}
+        warning={warning}
+        busy={busy}
+        data={data}
+        run={run}
+      />
     );
   const { tasks, projects } = data;
-  const project = data?.projects.find((p) => p.id === view);
+  const project = projects.find((p) => p.id === view);
   const title = project?.name || pages.find((p) => p.id === view)?.name;
-  const list = tasks.filter((t) =>
-    view === "day"
-      ? t.day === date
-      : view === "all" ||
-        (view === "inbox" ? t.state === "inbox" : t.project === view),
-  );
+  const list = ["notes", "calendar", "journal"].includes(view)
+    ? []
+    : tasks.filter((t) =>
+        view === "day"
+          ? t.day === date
+          : view === "all" ||
+            (view === "inbox" ? t.state === "inbox" : t.project === view),
+      );
   function select(id: string) {
     go(id);
 
@@ -174,6 +142,11 @@ export default function Page() {
     fail("");
     edit(t);
     dialog.current?.showModal();
+    requestAnimationFrame(() => {
+      const input = dialog.current?.querySelector("input");
+      input?.focus();
+      input?.select();
+    });
   }
   function save({
     id,
@@ -276,74 +249,17 @@ export default function Page() {
   }
   return (
     <div className={(dark ? "dark " : "") + (compact ? "compact" : "")}>
-      <aside>
-        {brand}
-        <div className="cap">Espacio personal</div>
-        {pages.map(({ id, name, Icon }) => (
-          <button
-            key={id}
-            aria-current={view === id}
-            onClick={() => select(id)}
-          >
-            <Icon />
-            {name}
-          </button>
-        ))}
-        <div className="cap">
-          Proyectos
-          <button aria-label="Nuevo proyecto" onClick={() => open(null)}>
-            <Plus />
-          </button>
-        </div>
-        {projects.map((p) => (
-          <button
-            key={p.id}
-            aria-current={view === p.id}
-            onClick={() => select(p.id)}
-          >
-            <Folder />
-            {p.name}
-          </button>
-        ))}
-        <footer>
-          <button
-            onClick={() => {
-              localStorage.theme = dark ? "light" : "dark";
-              theme(!dark);
-            }}
-          >
-            <Moon />
-            Tema {dark ? "claro" : "oscuro"}
-          </button>
-          <button
-            onClick={() => {
-              const a = document.createElement("a");
-              a.href = URL.createObjectURL(
-                new Blob([JSON.stringify(data)], { type: "application/json" }),
-              );
-              a.download = "praxis.json";
-              a.click();
-              setTimeout(() => URL.revokeObjectURL(a.href), 1500);
-            }}
-          >
-            <Download />
-            Exportar espacio
-          </button>
-          <button
-            onClick={async () => {
-              try {
-                await api("logout", {});
-                location.reload();
-              } catch {
-                fail("No se pudo cerrar la sesión");
-              }
-            }}
-          >
-            <LogOut />
-            Cerrar sesión
-          </button>
-        </footer>
-      </aside>
+      <Navigation
+        brand={brand}
+        pages={pages}
+        view={view}
+        select={select}
+        open={open}
+        data={data}
+        dark={dark}
+        theme={theme}
+        fail={fail}
+      />{" "}
       <main>
         <header>
           <button aria-label="Menú" onClick={() => collapse(!compact)}>
@@ -489,144 +405,18 @@ export default function Page() {
           }
         />
       )}
-      <dialog ref={dialog}>
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (draft) save(draft);
-            else {
-              const name = new FormData(e.currentTarget).get("name");
-              run(async () => {
-                const p = await api("projects", { name });
-                select(p.id);
-              });
-            }
-          }}
-        >
-          <div className="line">
-            <h2>
-              {draft
-                ? draft.id
-                  ? "Editar tarea"
-                  : "Nueva tarea"
-                : "Nuevo proyecto"}
-            </h2>
-            <button
-              aria-label="Cerrar"
-              type="button"
-              onClick={() => dialog.current?.close()}
-            >
-              <X />
-            </button>
-          </div>
-          {warning}
-          {draft ? (
-            <>
-              <label>
-                Título
-                <input
-                  autoFocus
-                  required
-                  maxLength={240}
-                  value={draft.title}
-                  onChange={(e) => edit({ ...draft, title: e.target.value })}
-                />
-              </label>
-              <label>
-                Prioridad
-                <select
-                  value={draft.priority || 0}
-                  onChange={(e) =>
-                    edit({ ...draft, priority: Number(e.target.value) })
-                  }
-                >
-                  <option value="0">Normal</option>
-                  <option value="1">Importante</option>
-                  <option value="2">Urgente</option>
-                </select>
-              </label>
-              {data.notes.length > 0 && (
-                <label>
-                  Nota de origen
-                  <select
-                    value={draft.note || ""}
-                    onChange={(e) =>
-                      edit({ ...draft, note: e.target.value || null })
-                    }
-                  >
-                    <option value="">Sin nota</option>
-                    {data.notes.map((n) => (
-                      <option key={n.id} value={n.id}>
-                        {n.title}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              )}
-              {draft.note && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    dialog.current?.close();
-                    read(draft.note!);
-                  }}
-                >
-                  Abrir nota de origen
-                </button>
-              )}
-              <label>
-                Planificar para
-                <input
-                  type="date"
-                  value={draft.day || ""}
-                  onChange={(e) =>
-                    edit({ ...draft, day: e.target.value || null })
-                  }
-                />
-              </label>
-              <label>
-                Estado
-                <select
-                  value={draft.state}
-                  onChange={(e) =>
-                    edit({ ...draft, state: e.target.value as State })
-                  }
-                >
-                  {Object.entries(states).map(([id, name]) => (
-                    <option key={id} value={id}>
-                      {name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                Proyecto
-                <select
-                  value={draft.project || ""}
-                  onChange={(e) =>
-                    edit({ ...draft, project: e.target.value || null })
-                  }
-                >
-                  <option value="">Sin proyecto</option>
-                  {projects.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            </>
-          ) : (
-            <label>
-              Nombre
-              <input autoFocus name="name" required maxLength={80} />
-            </label>
-          )}
-          <button className="primary" disabled={busy}>
-            Guardar
-          </button>
-        </form>
-      </dialog>
+      <TaskEditor
+        draft={draft}
+        edit={edit}
+        dialog={dialog}
+        save={save}
+        run={run}
+        select={select}
+        warning={warning}
+        data={data}
+        read={read}
+        busy={busy}
+      />{" "}
     </div>
   );
 }
