@@ -5,7 +5,15 @@ const usd = new Intl.NumberFormat("es-EC", {
   currency: "USD",
 });
 export const money = (cents: number) => usd.format(cents / 100);
-export function Ledger({ entries }: { entries: Entry[] }) {
+export function Ledger({
+  entries,
+  selected,
+  explore,
+}: {
+  entries: Entry[];
+  selected: string;
+  explore: (id: string) => void;
+}) {
   const [cash, bank, income, expense] = accounts.map((a) =>
     entries.reduce(
       (sum, j) =>
@@ -40,9 +48,20 @@ export function Ledger({ entries }: { entries: Entry[] }) {
           </thead>
           <tbody>
             {entries.map((j) => (
-              <tr key={j.id}>
+              <tr
+                key={j.id}
+                aria-current={j.id === selected}
+                ref={(el) => {
+                  if (el && j.id === selected)
+                    el.scrollIntoView({ block: "nearest" });
+                }}
+              >
                 <td>{j.day}</td>
-                <td>{j.title}</td>
+                <td>
+                  <button title="Ver en el grafo" onClick={() => explore(j.id)}>
+                    {j.title}
+                  </button>
+                </td>
                 <td>{j.debit}</td>
                 <td>{j.credit}</td>
                 <td>{money(j.cents)}</td>

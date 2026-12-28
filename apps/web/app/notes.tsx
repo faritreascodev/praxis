@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 import {
+  Network as GraphIcon,
   Pin,
   Pencil,
   ArrowUpRight,
@@ -7,10 +8,14 @@ import {
   ListPlus,
   BookOpen,
 } from "lucide-react";
+import type { Network, Point } from "./network";
 import { Data, Note, Task } from "./model";
 import type { Editor } from "./records";
 const Markdown = lazy(() => import("react-markdown"));
 export default function Notes({
+  explore,
+  net,
+  visit,
   data,
   id,
   select,
@@ -18,6 +23,9 @@ export default function Notes({
   action,
   open,
 }: {
+  explore: (id: string) => void;
+  net: Network;
+  visit: (p: Point) => void;
   data: Data;
   id: string;
   select: (id: string) => void;
@@ -91,6 +99,10 @@ export default function Notes({
               <ListPlus />
               Crear tarea
             </button>
+            <button onClick={() => explore(current.id)}>
+              <GraphIcon />
+              Ver grafo
+            </button>
           </div>
           <div className="prose">
             <Suspense fallback={<p>{current.body}</p>}>
@@ -116,6 +128,16 @@ export default function Notes({
             <Link2 />
             Conexiones
           </h4>
+          {net.adjacent
+            .get(current.id)
+            ?.filter((x) => x.edge.manual)
+            .map(({ point, edge }) => (
+              <button key={point.id} onClick={() => visit(point)}>
+                <Link2 />
+                {point.title}
+                <small>{edge.label}</small>
+              </button>
+            ))}
           {!related.length && (
             <small>
               En Editar, vincula otra nota para navegar entre ambas.

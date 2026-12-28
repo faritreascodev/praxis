@@ -1,6 +1,7 @@
 "use client";
-import { useEffect, useState, useRef } from "react";
+import { useMemo, useEffect, useState, useRef } from "react";
 import {
+  Network,
   Layers,
   NotebookText,
   CalendarDays,
@@ -29,6 +30,12 @@ import { Calendar } from "./calendar";
 import Notes from "./notes";
 import { ProjectContext } from "./context";
 import "./workspace.css";
+import dynamic from "next/dynamic";
+import { network, Point } from "./network";
+const Graph = dynamic(() => import("./graph"), {
+  ssr: false,
+  loading: () => <p role="status">Preparando mapa…</p>,
+});
 const pages = [
   { id: "day", name: "Mi día", Icon: Sun },
   { id: "inbox", name: "Bandeja de entrada", Icon: Inbox },
@@ -36,6 +43,7 @@ const pages = [
   { id: "notes", name: "Notas", Icon: NotebookText },
   { id: "calendar", name: "Calendario", Icon: CalendarDays },
   { id: "journal", name: "Contabilidad", Icon: Landmark },
+  { id: "graph", name: "Grafo", Icon: Network },
 ];
 const brand = (
   <strong>
@@ -55,6 +63,37 @@ export default function Page() {
     [compact, collapse] = useState(false);
   const [draft, edit] = useState<Task | null>(null),
     [date, change] = useState(today);
+  const [vertex, point] = useState(""),
+    [entry, mark] = useState("");
+  const net = useMemo(() => (data ? network(data) : null), [data]);
+  function explore(id: string) {
+    point(id);
+    select("graph");
+  }
+  function visit(p: Point) {
+    if (!data) return;
+    switch (p.kind) {
+      case "notes":
+        read(p.id);
+        break;
+      case "projects":
+        select(p.id);
+        break;
+      case "events":
+        launch({
+          kind: "events",
+          item: data.events.find((t) => t.id === p.id),
+        });
+        break;
+      case "journal":
+        mark(p.id);
+        select("journal");
+        break;
+      case "tasks":
+        open(data.tasks.find((t) => t.id === p.id)!);
+        break;
+    }
+  }
   const dialog = useRef<HTMLDialogElement>(null);
   async function run(action?: () => Promise<unknown>) {
     wait(true);
@@ -72,6 +111,8 @@ export default function Page() {
         edit(null);
         go("day");
         focusNote("");
+        point("");
+        mark("");
         dialog.current?.close();
         if (!action) return;
       }
@@ -103,6 +144,7 @@ export default function Page() {
     palette: commands,
     "?": commands,
     "/": commands,
+    g: () => select("graph"),
     n: () => launch({ kind: "notes" }),
     t: () => open(create()),
     e: () => launch({ kind: "events" }),
@@ -113,20 +155,20 @@ export default function Page() {
     ),
   });
   const warning = error && <p role="alert">{error}</p>;
-  if (!data)
+  if (!data || !net)
     return (
       <Login
         brand={brand}
         warning={warning}
         busy={busy}
-        data={data}
+        data={data ? undefined : data}
         run={run}
       />
     );
   const { tasks, projects } = data;
   const project = projects.find((p) => p.id === view);
   const title = project?.name || pages.find((p) => p.id === view)?.name;
-  const list = ["notes", "calendar", "journal"].includes(view)
+  const list = ["notes", "calendar", "journal", "graph"].includes(view)
     ? []
     : tasks.filter((t) =>
         view === "day"
@@ -174,9 +216,13 @@ export default function Page() {
       project: project?.id || null,
     };
   }
-  const special = view === "notes" || view === "calendar" || view === "journal";
+  const special =
+    view === "graph" ||
+    view === "notes" ||
+    view === "calendar" ||
+    view === "journal";
   const primary: Editor =
-    view === "notes"
+    view === "notes" || view === "graph"
       ? { kind: "notes" }
       : view === "calendar"
         ? { kind: "events" }
@@ -244,7 +290,10 @@ export default function Page() {
       ...d.journal.map((j) => ({
         label: j.title,
         group: "Asiento",
-        run: () => select("journal"),
+        run: () => {
+          mark(j.id);
+          select("journal");
+        },
       })),
     ];
   }
@@ -289,6 +338,12 @@ export default function Page() {
           </small>
           <div className="line">
             <h1>{title}</h1>
+            {project && (
+              <button onClick={() => explore(project.id)}>
+                <Network />
+                Grafo
+              </button>
+            )}
             {!special && (
               <>
                 <button aria-pressed={!board} onClick={() => toggle(false)}>
@@ -303,8 +358,39 @@ export default function Page() {
             )}
           </div>
           {warning}
-          {view === "notes" ? (
+          {view === "graph" ? (
+            <Graph
+              net={net}
+              id={vertex}
+              select={point}
+              open={visit}
+              busy={busy}
+              dark={dark}
+              write={(edge, remove) =>
+                run(() =>
+                  remove
+                    ? api(
+                        "connections/" + edge.source + "/" + edge.target,
+                        undefined,
+                        "DELETE",
+                      )
+                    : api(
+                        "connections",
+                        {
+                          source: edge.source,
+                          target: edge.target,
+                          label: edge.label,
+                        },
+                        "PUT",
+                      ),
+                )
+              }
+            />
+          ) : view === "notes" ? (
             <Notes
+              explore={explore}
+              net={net}
+              visit={visit}
               data={data}
               id={noteId}
               select={focusNote}
@@ -317,7 +403,7 @@ export default function Page() {
           ) : view === "calendar" ? (
             <Calendar data={data} edit={launch} open={open} />
           ) : view === "journal" ? (
-            <Ledger entries={data.journal} />
+            <Ledger selected={entry} explore={explore} entries={data.journal} />
           ) : (
             <>
               <div className={view === "day" && !board ? "daily" : ""}>

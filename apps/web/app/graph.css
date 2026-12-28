@@ -1,0 +1,166 @@
+.brain {
+  --tone: color-mix(in srgb, var(--accent) 7%, var(--bg));
+}
+.graphGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(242px, 29%);
+  gap: 18px;
+  margin-bottom: 14px;
+}
+.legend,
+.nodeLookup,
+.mapTools {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.legend {
+  flex-wrap: wrap;
+  margin: 14px 0;
+}
+.legend button {
+  font-size: 12px;
+  padding: 7px 10px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+}
+.legend button[aria-pressed="false"]:not(:last-child) {
+  opacity: 0.62;
+  text-decoration: line-through;
+}
+.legend button:last-child {
+  margin-left: auto;
+}
+.legend button:last-child[aria-pressed="true"] {
+  background: var(--accent);
+  color: white;
+}
+.map,
+.inspector,
+.nodeLookup,
+.mapTools {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--bg);
+}
+.map {
+  height: clamp(390px, 61vh, 780px);
+  position: relative;
+  overflow: hidden;
+  background: radial-gradient(var(--line) 1px, transparent 1px) 0 0/17px 17px;
+  margin-bottom: 10px;
+}
+.canvas {
+  position: absolute;
+  inset: 0;
+  cursor: grab;
+  touch-action: none;
+}
+.mapTools {
+  position: absolute;
+  bottom: 12px;
+  left: 12px;
+  padding: 3px;
+  box-shadow: 0 2px 6px #1017350b;
+}
+.mapTools button {
+  padding: 7px;
+}
+.inspector {
+  min-width: 0;
+  max-height: max(61vh, 430px);
+  overflow: auto;
+  padding: 14px;
+  overflow-wrap: anywhere;
+}
+.inspector h3 {
+  margin: 16px 0 6px;
+  font-size: 18px;
+}
+.inspector p {
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--muted);
+}
+.inspector h4 {
+  margin: 16px 0 6px;
+}
+.inspector > button {
+  width: 100%;
+  justify-content: center;
+  margin: 5px 0;
+}
+.nodeLookup {
+  padding-left: 8px;
+  background: var(--soft);
+}
+.nodeLookup input,
+.linker input {
+  width: 100%;
+}
+.related {
+  border-top: 1px solid var(--line);
+  justify-content: space-between;
+}
+.related button:first-child {
+  text-align: left;
+  padding: 10px 0;
+  flex: 1;
+}
+.related i {
+  flex: none;
+}
+.related small {
+  margin-top: 3px;
+  font-size: 11px;
+}
+.matches {
+  max-height: 160px;
+  overflow: auto;
+}
+.matches button {
+  width: 100%;
+}
+.linker {
+  background: var(--tone);
+  padding: 8px;
+  border-radius: 10px;
+}
+.linker .line {
+  margin-top: 10px;
+  justify-content: space-between;
+}
+.linker button.primary {
+  width: auto;
+}
+.srOnly {
+  position: absolute;
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+.content:has(.brain) {
+  max-width: 1550px;
+  padding: 3vh 3%;
+}
+@media (max-width: 970px) {
+  .graphGrid {
+    grid-template-columns: 1fr;
+  }
+  .map {
+    height: 44vh;
+  }
+  .inspector {
+    max-height: none;
+  }
+  .legend {
+    gap: 4px;
+  }
+  .legend button {
+    padding: 6px;
+  }
+  .legend button:last-child {
+    margin-left: 0;
+  }
+}
