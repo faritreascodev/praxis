@@ -1,3 +1,4 @@
+import { write } from "./writes.ts";
 import { Router } from "express";
 import { z } from "zod";
 import type { DB } from "./db.ts";
@@ -35,7 +36,7 @@ from notes n where space=$1 order by pinned desc,updated desc`,
     [space],
   );
   const events = await query(
-    "select id,title,day::text,project,to_char(starts,'HH24:MI') starts,to_char(ends,'HH24:MI') ends from events where space=$1 order by day,starts",
+    "select id,title,revision,day::text,project,to_char(starts,'HH24:MI') starts,to_char(ends,'HH24:MI') ends from events where space=$1 order by day,starts",
     [space],
   );
   const journal = await query(
@@ -44,33 +45,18 @@ from notes n where space=$1 order by pinned desc,updated desc`,
   );
   return { notes, events, journal };
 }
-export function modules({ query }: DB) {
+export function modules(db: DB) {
   const r = Router();
   r.post("/journal", async (req, res) => {
     const t = entry.parse(req.body);
-    const [row] = await query(
-      "insert into journal(space,title,project,day,debit,credit,cents) values($1,$2,$3,$4,$5,$6,$7) returning id",
-      [res.locals.space, t.title, t.project, t.day, t.debit, t.credit, t.cents],
-    );
-    res.status(201).json(row);
+    await write(db, req, res, "journal", t);
   });
   for (const method of ["post", "put"] as const) {
     const create = method === "post";
     const suffix = create ? "" : "/:id";
     r[method]("/events" + suffix, async (req, res) => {
       const e = event.parse(req.body);
-      const id = create ? crypto.randomUUID() : z.uuid().parse(req.params.id);
-      const [row] = await query(
-        create
-          ? "insert into events(space,id,title,project,day,starts,ends) values($1,$2,$3,$4,$5,$6,$7) returning id"
-          : "update events set title=$3,project=$4,day=$5,starts=$6,ends=$7 where space=$1 and id=$2 returning id",
-        [res.locals.space, id, e.title, e.project, e.day, e.starts, e.ends],
-      );
-      if (!row) {
-        res.sendStatus(404);
-        return;
-      }
-      res.status(create ? 201 : 200).json(row);
+      await write(db, req, res, "events", e);
     });
   }
   return r;

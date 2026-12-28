@@ -1,3 +1,4 @@
+import { write } from "./writes.ts";
 import { layout } from "./layout.ts";
 import { notes } from "./notes.ts";
 import { search } from "./search.ts";
@@ -44,7 +45,7 @@ export function app(db: DB) {
   api.get("/api/v1/workspace", async (_, res) => {
     const params = [res.locals.space];
     const tasks = await query(
-      "select id,title,state,day::text,project,note,priority,created from tasks where space=$1 order by priority desc,created desc",
+      "select id,title,state,day::text,project,note,priority,revision,created from tasks where space=$1 order by priority desc,created desc",
       params,
     );
     const projects = await query(
@@ -56,6 +57,8 @@ export function app(db: DB) {
       params,
     );
     res.json({
+      owner: res.locals.owner,
+      expires: res.locals.expires,
       connections: edges,
       tasks,
       projects,
@@ -66,11 +69,7 @@ export function app(db: DB) {
     const { name } = z
       .strictObject({ name: z.string().trim().min(1).max(80) })
       .parse(req.body);
-    const [project] = await query(
-      "insert into projects(space,name) values($1,$2) returning id",
-      [res.locals.space, name],
-    );
-    res.status(201).json(project);
+    await write(db, req, res, "projects", { name });
   });
 
   for (const method of ["post", "put"] as const) {
@@ -79,28 +78,7 @@ export function app(db: DB) {
       create ? "/api/v1/tasks" : "/api/v1/tasks/:id",
       async (req, res) => {
         const t = task.parse(req.body);
-        const args = [
-          res.locals.space,
-          t.title,
-          t.day,
-          t.state,
-          t.project,
-          t.note,
-          t.priority,
-        ];
-        if (!create)
-          args.push(z.uuid().parse((req.params as { id: string }).id));
-        const [row] = await query(
-          create
-            ? "insert into tasks(space,title,day,state,project,note,priority) values($1,$2,$3,$4,$5,$6,$7) returning id"
-            : "update tasks set title=$2,day=$3,state=$4,project=$5,note=$6,priority=$7 where space=$1 and id=$8 returning id",
-          args,
-        );
-        if (!row) {
-          res.sendStatus(404);
-          return;
-        }
-        res.status(create ? 201 : 200).json(row);
+        await write(db, req, res, "tasks", t);
       },
     );
   }

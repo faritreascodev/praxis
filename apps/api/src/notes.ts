@@ -88,7 +88,14 @@ select space,id,revision,updated,title,(to_jsonb(s)-'space')||jsonb_build_object
 export function notes(db: DB) {
   const r = Router();
   const { query } = db;
-  r.post("/notes", async (req, res) => persist(db, res, draft.parse(req.body)));
+  r.post("/notes", async (req, res) =>
+    persist(
+      db,
+      res,
+      draft.parse(req.body),
+      z.uuid().optional().parse(req.get("X-Praxis-Id")),
+    ),
+  );
   r.put("/notes/:id", async (req, res) =>
     persist(db, res, edit.parse(req.body), z.uuid().parse(req.params.id)),
   );
