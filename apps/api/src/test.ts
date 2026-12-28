@@ -67,6 +67,96 @@ test("persistencia, planificación, aislamiento y cierre", async () => {
       .send({ ...task, title: " " })
       .expect(400);
     const bob = await login(b);
+    const n = {
+      title: "Notas",
+      body: "Contenido",
+      notebook: "Ideas",
+      pinned: false,
+      links: [],
+      project,
+    };
+    const first = (
+      await alice
+        .post(base + "notes")
+        .set(origin)
+        .send(n)
+        .expect(201)
+    ).body.id;
+    const second = (
+      await alice
+        .post(base + "notes")
+        .set(origin)
+        .send({ ...n, links: [first] })
+        .expect(201)
+    ).body.id;
+    await bob
+      .post(base + "notes")
+      .set(origin)
+      .send({ ...n, project: null, links: [first] })
+      .expect(404);
+    await bob
+      .post(base + "tasks")
+      .set(origin)
+      .send({ ...task, note: first })
+      .expect(404);
+    await bob
+      .put(base + "notes/" + first)
+      .set(origin)
+      .send({ ...n, project: null })
+      .expect(404);
+    const ev = {
+      title: "Lectura",
+      project,
+      day: "2027-02-01",
+      starts: "08:30",
+      ends: "09:30",
+    };
+    await alice
+      .post(base + "events")
+      .set(origin)
+      .send(ev)
+      .expect(201);
+    await alice
+      .post(base + "events")
+      .set(origin)
+      .send({ ...ev, ends: "08:20" })
+      .expect(400);
+    const j = {
+      title: "Libro",
+      project,
+      day: ev.day,
+      debit: "Gastos",
+      credit: "Caja",
+      cents: 500,
+    };
+    await alice
+      .post(base + "journal")
+      .set(origin)
+      .send(j)
+      .expect(201);
+    await alice
+      .post(base + "journal")
+      .set(origin)
+      .send({ ...j, credit: "Gastos" })
+      .expect(400);
+    const mine = (await alice.get(base + "workspace")).body;
+    assert.deepEqual(
+      mine.notes.find((x: { id: string }) => x.id === second).links,
+      [first],
+    );
+    assert.equal(mine.events[0].starts, ev.starts);
+    assert.equal(mine.journal[0].cents, 500);
+    assert.deepEqual((await bob.get(base + "workspace")).body.notes, []);
+    await alice
+      .put(base + "notes/" + second)
+      .set(origin)
+      .send(n)
+      .expect(200);
+    assert.deepEqual(
+      (await alice.get(base + "workspace")).body.notes[0].links,
+      [],
+    );
+
     await bob
       .put(base + "tasks/" + id)
       .set(origin)

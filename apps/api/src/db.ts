@@ -19,12 +19,21 @@ export async function connect(url = process.env.DATABASE_URL, path = ".data") {
     return result.rows as T[];
   }
   await query("create table if not exists migrations(version int primary key)");
-  if (!(await query("select version from migrations where version=1")).length) {
+  for (const version of [1, 2]) {
+    if (
+      (
+        await query("select version from migrations where version=$1", [
+          version,
+        ])
+      ).length
+    )
+      continue;
     const sql = await readFile(
-      new URL("../migrations/001.sql", import.meta.url),
+      new URL("../migrations/00" + version + ".sql", import.meta.url),
       "utf8",
     );
-    const batch = "begin;" + sql + "insert into migrations values(1);commit;";
+    const batch =
+      "begin;" + sql + "insert into migrations values(" + version + ");commit;";
     if (client instanceof pg.Client) await client.query(batch);
     else await client.exec(batch);
   }

@@ -1,4 +1,5 @@
 import { task } from "./task.ts";
+import { modules, readModules } from "./modules.ts";
 import express from "express";
 import helmet from "helmet";
 import cookies from "cookie-parser";
@@ -26,25 +27,26 @@ export function app(db: DB) {
       }
       next();
     },
-    express.json({ limit: "16kb" }),
+    express.json({ limit: "256kb" }),
   );
   api.get("/health", async (_, res) => {
     await db.query("select 1");
     res.sendStatus(200);
   });
   api.use("/api/v1", auth(db));
+  api.use("/api/v1", modules(db));
   const { query } = db;
   api.get("/api/v1/workspace", async (_, res) => {
     const params = [res.locals.space];
     const tasks = await query(
-      "select id,title,state,day::text,project,created from tasks where space=$1 order by created desc",
+      "select id,title,state,day::text,project,note,priority,created from tasks where space=$1 order by priority desc,created desc",
       params,
     );
     const projects = await query(
       "select id,name from projects where space=$1 order by name",
       params,
     );
-    res.json({ tasks, projects });
+    res.json({ tasks, projects, ...(await readModules(db, res.locals.space)) });
   });
   api.post("/api/v1/projects", async (req, res) => {
     const { name } = z
@@ -63,13 +65,21 @@ export function app(db: DB) {
       create ? "/api/v1/tasks" : "/api/v1/tasks/:id",
       async (req, res) => {
         const t = task.parse(req.body);
-        const args = [res.locals.space, t.title, t.day, t.state, t.project];
+        const args = [
+          res.locals.space,
+          t.title,
+          t.day,
+          t.state,
+          t.project,
+          t.note,
+          t.priority,
+        ];
         if (!create)
           args.push(z.uuid().parse((req.params as { id: string }).id));
         const [row] = await query(
           create
-            ? "insert into tasks(space,title,day,state,project) values($1,$2,$3,$4,$5) returning id"
-            : "update tasks set title=$2,day=$3,state=$4,project=$5 where space=$1 and id=$6 returning id",
+            ? "insert into tasks(space,title,day,state,project,note,priority) values($1,$2,$3,$4,$5,$6,$7) returning id"
+            : "update tasks set title=$2,day=$3,state=$4,project=$5,note=$6,priority=$7 where space=$1 and id=$8 returning id",
           args,
         );
         if (!row) {
