@@ -8,9 +8,11 @@ export type Command = {
   extra?: string;
 };
 export function Commands({
+  advanced,
   items,
   close,
 }: {
+  advanced: (q: string) => void;
   items: Command[];
   close: () => void;
 }) {
@@ -80,7 +82,8 @@ export function Commands({
         {!results.length && <p>Sin resultados</p>}
       </div>
       <small>
-        ↑ ↓ Seleccionar <CornerDownLeft /> Abrir
+        <button onClick={() => advanced(q)}>Búsqueda avanzada · B</button>↑ ↓
+        Seleccionar <CornerDownLeft /> Abrir
       </small>
     </dialog>
   );

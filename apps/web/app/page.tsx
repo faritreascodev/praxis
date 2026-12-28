@@ -17,6 +17,7 @@ import {
   List,
 } from "lucide-react";
 import { api, Data, Task, State, today } from "./model";
+import { Discover } from "./discover";
 import { Login } from "./login";
 import { Navigation } from "./navigation";
 import { TaskEditor } from "./task-editor";
@@ -44,6 +45,7 @@ const pages = [
   { id: "calendar", name: "Calendario", Icon: CalendarDays },
   { id: "journal", name: "Contabilidad", Icon: Landmark },
   { id: "graph", name: "Grafo", Icon: Network },
+  { id: "discover", name: "Búsqueda avanzada", Icon: Search },
 ];
 const brand = (
   <strong>
@@ -63,6 +65,7 @@ export default function Page() {
     [compact, collapse] = useState(false);
   const [draft, edit] = useState<Task | null>(null),
     [date, change] = useState(today);
+  const [filters, setFilters] = useState<Record<string, string>>({});
   const [vertex, point] = useState(""),
     [entry, mark] = useState("");
   const net = useMemo(() => (data ? network(data) : null), [data]);
@@ -112,6 +115,7 @@ export default function Page() {
         go("day");
         focusNote("");
         point("");
+        setFilters({});
         mark("");
         dialog.current?.close();
         if (!action) return;
@@ -144,6 +148,7 @@ export default function Page() {
     palette: commands,
     "?": commands,
     "/": commands,
+    b: () => select("discover"),
     g: () => select("graph"),
     n: () => launch({ kind: "notes" }),
     t: () => open(create()),
@@ -168,7 +173,9 @@ export default function Page() {
   const { tasks, projects } = data;
   const project = projects.find((p) => p.id === view);
   const title = project?.name || pages.find((p) => p.id === view)?.name;
-  const list = ["notes", "calendar", "journal", "graph"].includes(view)
+  const list = ["notes", "calendar", "journal", "graph", "discover"].includes(
+    view,
+  )
     ? []
     : tasks.filter((t) =>
         view === "day"
@@ -217,12 +224,13 @@ export default function Page() {
     };
   }
   const special =
+    view === "discover" ||
     view === "graph" ||
     view === "notes" ||
     view === "calendar" ||
     view === "journal";
   const primary: Editor =
-    view === "notes" || view === "graph"
+    view === "discover" || view === "notes" || view === "graph"
       ? { kind: "notes" }
       : view === "calendar"
         ? { kind: "events" }
@@ -358,7 +366,16 @@ export default function Page() {
             )}
           </div>
           {warning}
-          {view === "graph" ? (
+          {view === "discover" ? (
+            <Discover
+              net={net}
+              data={data}
+              open={visit}
+              explore={explore}
+              params={filters}
+              set={setFilters}
+            />
+          ) : view === "graph" ? (
             <Graph
               net={net}
               id={vertex}
@@ -478,7 +495,15 @@ export default function Page() {
         </div>
       </main>
       {palette && (
-        <Commands items={actionList(data)} close={() => show(false)} />
+        <Commands
+          advanced={(q) => {
+            show(false);
+            setFilters({ q });
+            select("discover");
+          }}
+          items={actionList(data)}
+          close={() => show(false)}
+        />
       )}
       {record && (
         <EditorModal
