@@ -507,6 +507,7 @@ export default function Page() {
       )}
       {record && (
         <EditorModal
+          explore={explore}
           project={project?.id}
           editor={record}
           close={() => setRecord(null)}
@@ -527,6 +528,7 @@ export default function Page() {
         />
       )}
       <TaskEditor
+        explore={explore}
         draft={draft}
         edit={edit}
         dialog={dialog}

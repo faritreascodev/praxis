@@ -138,7 +138,7 @@ export default function Notes({
                 <small>{edge.label}</small>
               </button>
             ))}
-          {!related.length && (
+          {!net.adjacent.get(current.id)?.length && (
             <small>
               En Editar, vincula otra nota para navegar entre ambas.
             </small>

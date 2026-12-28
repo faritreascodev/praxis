@@ -20,6 +20,7 @@ export const accounts = [
   "Patrimonio",
 ];
 export function EditorModal({
+  explore,
   editor,
   data,
   close,
@@ -28,6 +29,7 @@ export function EditorModal({
   error,
   project,
 }: {
+  explore: (id: string) => void;
   editor: Editor;
   data: Data;
   close: () => void;
@@ -88,6 +90,17 @@ export function EditorModal({
             <X />
           </button>
         </div>
+        {kind === "events" && item && (
+          <button
+            type="button"
+            onClick={() => {
+              close();
+              explore(item.id);
+            }}
+          >
+            Ver en el grafo
+          </button>
+        )}
         {error && <p role="alert">{error}</p>}
         <label>
           Título

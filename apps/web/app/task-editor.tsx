@@ -2,6 +2,7 @@ import { X } from "lucide-react";
 import type { RefObject, ReactNode } from "react";
 import { api, Data, Task, State, states } from "./model";
 export function TaskEditor({
+  explore,
   draft,
   edit,
   dialog,
@@ -13,6 +14,7 @@ export function TaskEditor({
   read,
   busy,
 }: {
+  explore: (id: string) => void;
   draft: Task | null;
   edit: (t: Task) => void;
   dialog: RefObject<HTMLDialogElement | null>;
@@ -57,6 +59,17 @@ export function TaskEditor({
           </button>
         </div>
         {warning}
+        {draft?.id && (
+          <button
+            type="button"
+            onClick={() => {
+              dialog.current?.close();
+              explore(draft.id!);
+            }}
+          >
+            Ver en el grafo
+          </button>
+        )}
         {draft ? (
           <>
             <label>
