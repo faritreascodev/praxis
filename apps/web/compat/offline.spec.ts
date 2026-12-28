@@ -68,6 +68,13 @@ test("recarga sin red, conserva ambas versiones y sincroniza", async ({
   await modal.getByLabel("Contenido").fill("Texto local");
   await modal.getByRole("button", { name: "Guardar", exact: true }).click();
   await expect(modal).toHaveCount(0);
+  await page.keyboard.press("r");
+  await page.getByRole("button", { name: "Nuevo hábito" }).click();
+  await modal.getByLabel("Título").fill("Leer");
+  await modal.getByRole("button", { name: "Guardar", exact: true }).click();
+  await expect(modal).toHaveCount(0);
+  await page.locator(".tick:not([disabled])").last().click();
+  await expect(page.getByText("1 de 3 esta semana")).toBeVisible();
   await page.reload({ waitUntil: "domcontentloaded" });
   await expect(page.getByText("Local", { exact: true })).toBeVisible();
   await context.setOffline(false);
@@ -86,6 +93,9 @@ test("recarga sin red, conserva ambas versiones y sincroniza", async ({
   expect(result.tasks.map((t) => t.title).sort()).toEqual([
     "Local (copia)",
     "Remota",
+  ]);
+  expect(result.habits.map((h) => [h.title, h.days.length])).toEqual([
+    ["Leer", 1],
   ]);
   expect(result.notes.filter((t) => t.title === "Sin cobertura")).toHaveLength(
     1,

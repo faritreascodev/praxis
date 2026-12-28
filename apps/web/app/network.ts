@@ -5,6 +5,9 @@ export const kinds = {
   projects: "Proyecto",
   events: "Evento",
   journal: "Asiento",
+  goals: "Objetivo",
+  courses: "Recurso",
+  skills: "Competencia",
 };
 export type Kind = keyof typeof kinds;
 export const colors: Record<Kind, string> = {
@@ -13,6 +16,9 @@ export const colors: Record<Kind, string> = {
   events: "#d48330",
   tasks: "#1b9871",
   journal: "#c35c88",
+  goals: "#b3402e",
+  courses: "#5b7f1f",
+  skills: "#3565c4",
 };
 export type Point = { id: string; kind: Kind; title: string; detail: string };
 export type Relation = { source: string; target: string; label: string };
@@ -37,7 +43,43 @@ export function network(data: Data) {
         manual: false,
       });
   }
-  for (const p of data.projects) add(p.id, "projects", p.name, "Proyecto");
+  const pursue = (id: string, goal?: string | null) => {
+    if (goal)
+      edges.push({
+        source: id,
+        target: goal,
+        label: "Objetivo",
+        manual: false,
+      });
+  };
+  for (const g of data.goals)
+    add(g.id, "goals", g.title, [g.year, g.area].filter(Boolean).join(" · "));
+  for (const s of data.skills) add(s.id, "skills", s.title, s.area);
+  for (const c of data.courses) {
+    add(
+      c.id,
+      "courses",
+      c.title,
+      [c.author, c.platform].filter(Boolean).join(" · "),
+    );
+    pursue(c.id, c.goal);
+  }
+  const proven = new Set<string>();
+  for (const e of data.evidence) {
+    const key = e.skill + e.course;
+    if (!e.course || proven.has(key)) continue;
+    proven.add(key);
+    edges.push({
+      source: e.course,
+      target: e.skill,
+      label: "Evidencia",
+      manual: false,
+    });
+  }
+  for (const p of data.projects) {
+    add(p.id, "projects", p.name, "Proyecto");
+    pursue(p.id, p.goal);
+  }
   for (const n of data.notes) {
     add(
       n.id,
@@ -58,6 +100,7 @@ export function network(data: Data) {
         [states[t.state], t.day].filter(Boolean).join(" · "),
         t.project,
       );
+      pursue(t.id, t.goal);
       if (t.note)
         edges.push({
           source: t.id,

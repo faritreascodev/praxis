@@ -3,15 +3,17 @@ import assert from "node:assert/strict";
 import {
   operation,
   apply,
+  complete,
   rebuild,
   headers,
   resolveConflict,
   type Local,
 } from "../app/offline/operations.ts";
+import type { Data } from "../app/model.ts";
 import { offlineSearch } from "../app/offline/search.ts";
 function fresh(): Local {
   return {
-    data: {
+    data: complete({
       owner: "user@space",
       expires: "",
       events: [],
@@ -20,7 +22,7 @@ function fresh(): Local {
       journal: [],
       projects: [],
       connections: [],
-    },
+    } as unknown as Data),
     queue: [],
     confirmed: 0,
     positions: [],

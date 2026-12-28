@@ -1,5 +1,5 @@
 import { openDB } from "idb";
-import type { Local } from "./operations";
+import { complete, type Local } from "./operations";
 const db = () =>
   openDB("praxis-local", 1, {
     upgrade(db) {
@@ -19,7 +19,9 @@ export const vault = {
     return (await store()).get("spaces", "active");
   },
   async load(owner: string): Promise<Local | undefined> {
-    return (await store()).get("spaces", owner);
+    const local: Local | undefined = await (await store()).get("spaces", owner);
+    if (local) local.data = complete(local.data);
+    return local;
   },
   async write(local: Local) {
     const tx = (await store()).transaction("spaces", "readwrite");

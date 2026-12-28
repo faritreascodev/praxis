@@ -179,8 +179,8 @@ export function OfflinePanel({ data }: { data: Data }) {
                     </button>
                   )}
                   {c.method === "PUT" &&
-                    /^(tasks|notes|events)\//.test(c.path) &&
-                    issue.code === 409 && (
+                    !/^(projects|reviews)\//.test(c.path) &&
+                    [404, 409].includes(issue.code) && (
                       <button
                         className="primary"
                         disabled={state.syncing}

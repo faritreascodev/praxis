@@ -290,6 +290,31 @@ export async function positions() {
   }
   return response;
 }
+// Operations that cannot wait in the queue, such as restoring or importing.
+export async function direct(path: string, method = "GET", body?: unknown) {
+  const session = live;
+  if (!session) throw Error("Inicia sesión de nuevo.");
+  if (!navigator.onLine || status.offline)
+    throw Error("Esta operación necesita conexión.");
+  if (method !== "GET" && status.pending)
+    throw Error("Sincroniza los cambios pendientes antes de continuar.");
+  const result = await fetch(api + path, {
+    method,
+    headers: {
+      ...scoped(session.owner),
+      "Content-Type": "application/json",
+    },
+    body: body === undefined ? undefined : JSON.stringify(body),
+    signal: AbortSignal.timeout(60000),
+  });
+  if (!result.ok) throw new RequestError(result.status);
+  return result.status === 204 ? undefined : result.json();
+}
+export class RequestError extends Error {
+  constructor(readonly code: number) {
+    super("No se pudo completar la operación.");
+  }
+}
 let running = false;
 let timer: ReturnType<typeof setTimeout> | undefined;
 let delay = 4000;

@@ -1,4 +1,4 @@
-import type { Data, Note, Task, Block, Entry } from "../model";
+import type { Data, Note, Block } from "../model";
 import type { Position } from "../positions";
 import { markdown } from "../../../../packages/shared/markdown.ts";
 export type Payload = Record<string, unknown>;
@@ -26,7 +26,50 @@ export const collections = [
   "events",
   "notes",
   "journal",
+  "goals",
+  "courses",
+  "skills",
+  "evidence",
+  "time_entries",
+  "habits",
+  "reviews",
 ] as const;
+type Collection = (typeof collections)[number];
+const isCollection = (k: string): k is Collection =>
+  (collections as readonly string[]).includes(k);
+// A copy stored by an earlier version does not know the newer modules.
+export function complete(data: Data): Data {
+  const full = { ...data };
+  for (const k of collections) (full[k] as unknown) ??= [];
+  return full;
+}
+const reference: Partial<Record<Collection, string>> = {
+  projects: "project",
+  notes: "note",
+  goals: "goal",
+  courses: "course",
+  skills: "skill",
+  tasks: "task",
+};
+function discard(local: Local, kind: Collection, id: string) {
+  const d = local.data;
+  const lists = d as unknown as Record<Collection, Payload[]>;
+  lists[kind] = lists[kind].filter((r) => r.id !== id);
+  const field = reference[kind];
+  if (kind === "skills") d.evidence = d.evidence.filter((e) => e.skill !== id);
+  if (field)
+    for (const k of collections)
+      lists[k] = lists[k].map((r) =>
+        r[field] === id ? { ...r, [field]: null } : r,
+      );
+  d.notes = d.notes.map((n) =>
+    n.links.includes(id) ? { ...n, links: n.links.filter((x) => x !== id) } : n,
+  );
+  d.connections = d.connections.filter(
+    (e) => e.source !== id && e.target !== id,
+  );
+  local.positions = local.positions.filter((p) => p.id !== id);
+}
 export function find(
   data: Data,
   path: string,
@@ -61,7 +104,7 @@ export function operation(
     body,
     time: new Date().toISOString(),
   };
-  if (method === "PUT" && ["tasks", "events", "notes"].includes(kind))
+  if (method !== "POST" && isCollection(kind) && path.split("/").length === 2)
     change.expected = Number(
       body.revision ?? expected ?? find(data, path, id)?.revision ?? 1,
     );
@@ -86,26 +129,52 @@ export function apply(local: Local, c: Change) {
   const { id, body: b } = c,
     d = local.data;
   const kind = c.path.split("/")[0];
-  const row = { ...b, id, revision: (c.expected || 0) + 1 };
+  const parts = c.path.split("/");
+  if (kind === "habits" && parts[2] === "days") {
+    d.habits = d.habits.map((h) => {
+      if (h.id !== id) return h;
+      const days = h.days.filter((x) => x !== parts[3]);
+      if (c.method === "PUT") days.push(parts[3]);
+      return { ...h, days: days.sort() };
+    });
+    return { id };
+  }
+  if (c.method === "DELETE" && isCollection(kind)) {
+    discard(local, kind, id);
+    return { id };
+  }
+  const before = find(d, c.path, id);
+  const row: Payload = {
+    created: c.time,
+    ...before,
+    ...b,
+    id,
+    revision: (c.expected || 0) + 1,
+  };
   const without = <T extends { id?: string }>(list: T[]) =>
     list.filter((r) => r.id !== id);
   switch (kind) {
     case "projects":
-      d.projects = [...without(d.projects), { id, name: String(b.name) }];
+      d.projects = [
+        ...without(d.projects),
+        row as unknown as Data["projects"][number],
+      ];
       break;
-    case "tasks":
-      d.tasks = [row as Task, ...without(d.tasks)];
+    case "tasks": {
+      const done = b.state === "done";
+      // The server opens the next occurrence when this change is confirmed.
+      if (done && before && before.state !== "done") row.repeat = null;
+      row.completed = done ? (before?.completed ?? c.time) : null;
+      d.tasks = [row as Data["tasks"][number], ...without(d.tasks)];
       break;
+    }
     case "events":
-      d.events = [row as Block, ...without(d.events)].sort((a, b) =>
+      d.events = [row as unknown as Block, ...without(d.events)].sort((a, b) =>
         (a.day + a.starts).localeCompare(b.day + b.starts),
       );
       break;
-    case "journal":
-      d.journal = [{ ...b, id } as Entry, ...without(d.journal)];
-      break;
     case "notes": {
-      const note = { ...row, updated: c.time } as Note;
+      const note = { ...row, updated: c.time } as unknown as Note;
       if (note.blocks) note.body = markdown(note.blocks);
       d.notes = [note, ...without(d.notes)].sort(
         (a, b) => Number(b.pinned) - Number(a.pinned),
@@ -126,13 +195,19 @@ export function apply(local: Local, c: Change) {
       local.positions = Array.from(positions.values());
       break;
     }
-    default:
-      throw Error("Esta operación necesita conexión.");
+    default: {
+      if (!isCollection(kind)) throw Error("Esta operación necesita conexión.");
+      if (kind === "habits") row.days ??= [];
+      const lists = d as unknown as Record<string, Payload[]>;
+      lists[kind] = [row, ...lists[kind].filter((r) => r.id !== id)];
+      if (kind === "time_entries")
+        d.time_entries.sort((x, y) => y.starts.localeCompare(x.starts));
+    }
   }
   return { id, revision: row.revision };
 }
 export function rebuild(local: Local, remote: Data) {
-  local.data = remote;
+  local.data = complete(remote);
   for (const item of local.queue) apply(local, item);
 }
 export type Choice = "server" | "mine" | "copy" | "rename";
@@ -161,7 +236,7 @@ export function resolveConflict(local: Local, choice: Choice, name = "") {
     local.queue = rest;
   } else if (choice === "rename") {
     if (!name.trim()) throw Error("Escribe otro nombre.");
-    local.queue[0] = { ...c, body: { name: name.trim() } };
+    local.queue[0] = { ...c, body: { ...c.body, name: name.trim() } };
   } else {
     const copy = choice === "copy";
     const key = crypto.randomUUID();
