@@ -72,7 +72,16 @@ export function Navigation({
           onClick={() => {
             const a = document.createElement("a");
             a.href = URL.createObjectURL(
-              new Blob([JSON.stringify(data)], { type: "application/json" }),
+              new Blob(
+                [
+                  JSON.stringify({
+                    ...data,
+                    owner: undefined,
+                    expires: undefined,
+                  }),
+                ],
+                { type: "application/json" },
+              ),
             );
             a.download = "praxis.json";
             a.click();
