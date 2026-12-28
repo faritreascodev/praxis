@@ -99,7 +99,7 @@ export function EditorModal({
       >
         <div className="line">
           <h2>
-            {item
+            {item || save.revision
               ? kind === "notes"
                 ? "Editar nota"
                 : "Editar evento"
@@ -116,6 +116,17 @@ export function EditorModal({
               <button type="button" autoFocus onClick={save.resume}>
                 Seguir editando
               </button>
+              {status !== "conflict" && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    save.resume();
+                    void save.flush(true);
+                  }}
+                >
+                  Guardar y cerrar
+                </button>
+              )}
               <button type="button" onClick={save.drop}>
                 Descartar
               </button>

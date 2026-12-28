@@ -31,6 +31,9 @@ test("autoguardado, recuperación y dos pestañas", async ({
   await content.fill("Segunda etapa");
   await modal.getByText("Reintentar").click();
   await expect(modal.getByRole("status")).toHaveText("Guardado · Versión 2");
+  await content.fill("Cambio pasajero");
+  await content.fill("Segunda etapa");
+  await expect(modal.getByRole("status")).toHaveText("Guardado · Versión 2");
   expect(refreshes).toBe(0);
   await modal.getByText("Listo").click();
   await expect(p.getByText("Segunda etapa")).toBeVisible();

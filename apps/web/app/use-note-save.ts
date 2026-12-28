@@ -6,6 +6,21 @@ type Job = { path: string; method: string; body: string; generation: number };
 type Status =
   "clean" | "pending" | "saving" | "saved" | "invalid" | "conflict" | "error";
 const delay = 1200;
+const maxWait = 12000;
+function sameBlocks(saved: Note, blocks: ContentBlock[]) {
+  const previous = saved.blocks || [{ type: "text", text: saved.body }];
+  return (
+    previous.length === blocks.length &&
+    blocks.every((b, i) => {
+      const old = previous[i];
+      return (
+        old.type === b.type &&
+        old.text === b.text &&
+        !!old.checked === !!b.checked
+      );
+    })
+  );
+}
 export function useNoteSave(
   enabled: boolean,
   original: Note | undefined,
@@ -20,6 +35,7 @@ export function useNoteSave(
   const generation = useRef(0),
     ack = useRef(0);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const deadline = useRef(0);
   const saving = useRef(false),
     closing = useRef(false),
     paused = useRef(false);
@@ -29,7 +45,12 @@ export function useNoteSave(
 
   function schedule() {
     clearTimeout(timer.current);
-    timer.current = setTimeout(() => void flush(), delay);
+    const now = performance.now();
+    deadline.current ||= now + maxWait;
+    timer.current = setTimeout(
+      () => void flush(),
+      Math.min(delay, Math.max(0, deadline.current - now)),
+    );
   }
   function changed() {
     if (!enabled) return;
@@ -42,7 +63,7 @@ export function useNoteSave(
     report("pending");
     schedule();
   }
-  function job(): Job | undefined {
+  function job(): Job | undefined | null {
     const form = dialog.current?.querySelector("form");
     if (!form) return;
     const fields = new FormData(form);
@@ -58,6 +79,20 @@ export function useNoteSave(
       return;
     }
     const n = current.current;
+    const content = blocks.current();
+    const links = fields.getAll("links").map(String).sort();
+    const pinned = fields.has("pinned");
+    const project = fields.get("project") || null;
+    if (
+      n &&
+      title === n.title &&
+      notebook === n.notebook &&
+      pinned === n.pinned &&
+      project === n.project &&
+      links.join() === [...n.links].sort().join() &&
+      sameBlocks(n, content)
+    )
+      return null;
     return {
       path: n ? "notes/" + n.id : "notes",
       method: n ? "PUT" : "POST",
@@ -67,10 +102,10 @@ export function useNoteSave(
         revision: n?.revision,
         title,
         notebook,
-        blocks: blocks.current(),
-        links: fields.getAll("links"),
-        pinned: fields.has("pinned"),
-        project: fields.get("project") || null,
+        blocks: content,
+        links,
+        pinned,
+        project,
       }),
     };
   }
@@ -83,7 +118,14 @@ export function useNoteSave(
       if (close) finish(current.current);
       return;
     }
+    deadline.current = 0;
     const next = retry.current || job();
+    if (next === null) {
+      ack.current = generation.current;
+      report("saved");
+      if (closing.current) finish(current.current);
+      return;
+    }
     if (!next) {
       closing.current = false;
       return;
