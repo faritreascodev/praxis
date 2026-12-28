@@ -4,9 +4,11 @@ import {
   happens,
   iso,
   periodOf,
+  show,
   weekStart,
   type Period,
-} from "./dates";
+} from "./dates.ts";
+import { budgets, flowOf, pending } from "./finance.ts";
 
 // Progress comes from the measured results, never from the number of finished tasks.
 export function goalProgress(g: Goal): number | null {
@@ -59,7 +61,7 @@ export function summary(data: Data, kind: Period, day: string) {
   const { start, next } = periodOf(kind, day);
   const within = (d?: string | null) => !!d && d >= start && d < next;
   const time = timeBetween(data, start, next);
-  const money = data.journal
+  const manual = data.journal
     .filter((j) => within(j.day))
     .reduce(
       (n, j) =>
@@ -80,7 +82,7 @@ export function summary(data: Data, kind: Period, day: string) {
     ),
     evidence: data.evidence.filter((e) => within(e.day)).length,
     habits: data.habits.reduce((n, h) => n + h.days.filter(within).length, 0),
-    money,
+    money: manual + flowOf(data.movements.filter((m) => within(m.day))).net,
   };
 }
 export type Notice = { id: string; kind: string; title: string; text: string };
@@ -120,6 +122,23 @@ export function notices(data: Data, today: string, now: Date): Notice[] {
         kind: "goals",
         title: g.title,
         text: g.due < today ? "Fecha objetivo superada" : "Termina esta semana",
+      });
+  for (const { plan, day } of pending(data, today))
+    if (!plan.auto && !list.some((n) => n.id === plan.id))
+      list.push({
+        id: plan.id,
+        kind: "money",
+        title: plan.title,
+        text:
+          "Por confirmar" + (day < today ? " desde el " + show(day) : " hoy"),
+      });
+  for (const { category, spent } of budgets(data, today.slice(0, 7)))
+    if (spent > category.budget_cents)
+      list.push({
+        id: category.id,
+        kind: "money",
+        title: category.title,
+        text: "Superó su límite del mes",
       });
   const running = data.time_entries.find((e) => !e.ends);
   if (running && spent(running, +now) > 3 * 36e5)

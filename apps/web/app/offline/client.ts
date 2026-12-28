@@ -6,6 +6,7 @@ import {
   headers,
   operation,
   rebuild,
+  refused,
   relation,
   resolveConflict,
   type Change,
@@ -250,6 +251,7 @@ export async function mutate(
       d.projects.some((p) => p.name === String(body.name).trim())
     )
       return new Response(null, { status: 409 });
+    if (refused(d, c)) return new Response(null, { status: 409 });
     const result = apply(local, c);
     local.queue.push(c);
     await vault.write(local);

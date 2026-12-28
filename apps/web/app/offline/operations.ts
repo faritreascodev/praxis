@@ -33,6 +33,10 @@ export const collections = [
   "time_entries",
   "habits",
   "reviews",
+  "accounts",
+  "categories",
+  "plans",
+  "movements",
 ] as const;
 type Collection = (typeof collections)[number];
 const isCollection = (k: string): k is Collection =>
@@ -43,6 +47,20 @@ export function complete(data: Data): Data {
   for (const k of collections) (full[k] as unknown) ??= [];
   return full;
 }
+// Values the server fills in when a creation leaves them out.
+const flow = { target: null, category: null, project: null, detail: "" };
+const defaults: Partial<Record<Collection, Payload>> = {
+  accounts: {
+    opening: 0,
+    target_cents: null,
+    due: null,
+    state: "active",
+    detail: "",
+  },
+  categories: { budget_cents: null },
+  movements: flow,
+  plans: { ...flow, until: null, auto: false, state: "active", settled: null },
+};
 const reference: Partial<Record<Collection, string>> = {
   projects: "project",
   notes: "note",
@@ -50,6 +68,8 @@ const reference: Partial<Record<Collection, string>> = {
   courses: "course",
   skills: "skill",
   tasks: "task",
+  categories: "category",
+  plans: "plan",
 };
 function discard(local: Local, kind: Collection, id: string) {
   const d = local.data;
@@ -69,6 +89,20 @@ function discard(local: Local, kind: Collection, id: string) {
     (e) => e.source !== id && e.target !== id,
   );
   local.positions = local.positions.filter((p) => p.id !== id);
+}
+// The same refusals the server would give, so an offline change does not end in a conflict.
+export function refused(d: Data, c: Change) {
+  const [kind] = c.path.split("/");
+  if (kind === "accounts" && c.method === "DELETE")
+    return [...d.movements, ...d.plans].some(
+      (m) => m.account === c.id || m.target === c.id,
+    );
+  if (kind === "categories" && c.method !== "DELETE")
+    return d.categories.some(
+      (x) =>
+        x.id !== c.id && x.kind === c.body.kind && x.title === c.body.title,
+    );
+  return false;
 }
 export function find(
   data: Data,
@@ -96,6 +130,11 @@ export function operation(
   const [kind, target] = path.split("/");
   const key = String(body.requestId || crypto.randomUUID());
   const id = method === "POST" ? key : target || key;
+  // Only notes send the identity in the body. The rest travels in headers.
+  if (kind !== "notes" && "requestId" in body) {
+    body = { ...body };
+    delete body.requestId;
+  }
   const change: Change = {
     key,
     id,
@@ -137,6 +176,32 @@ export function apply(local: Local, c: Change) {
       if (c.method === "PUT") days.push(parts[3]);
       return { ...h, days: days.sort() };
     });
+    return { id };
+  }
+  if (kind === "plans" && parts[2] === "occurrences") {
+    const plan = d.plans.find((p) => p.id === id);
+    const [day, now] = [parts[3], c.time.slice(0, 10)];
+    if (!plan || (plan.settled && plan.settled >= day)) return { id };
+    if (!b.skip)
+      d.movements = [
+        {
+          id: c.key,
+          revision: 1,
+          title: plan.title,
+          kind: plan.kind,
+          day: day < now ? day : now,
+          cents: Number(b.cents),
+          account: plan.account,
+          target: plan.target,
+          category: plan.category,
+          project: plan.project,
+          detail: plan.detail,
+          plan: id,
+          occurrence: day,
+        },
+        ...d.movements,
+      ];
+    d.plans = d.plans.map((p) => (p.id === id ? { ...p, settled: day } : p));
     return { id };
   }
   if (c.method === "DELETE" && isCollection(kind)) {
@@ -199,7 +264,13 @@ export function apply(local: Local, c: Change) {
       if (!isCollection(kind)) throw Error("Esta operación necesita conexión.");
       if (kind === "habits") row.days ??= [];
       const lists = d as unknown as Record<string, Payload[]>;
-      lists[kind] = [row, ...lists[kind].filter((r) => r.id !== id)];
+      const full = { ...defaults[kind], ...row };
+      const others = lists[kind].filter((r) => r.id !== id);
+      lists[kind] = kind === "accounts" ? [...others, full] : [full, ...others];
+      if (kind === "categories")
+        d.categories.sort((x, y) => x.title.localeCompare(y.title));
+      if (kind === "movements")
+        d.movements.sort((x, y) => y.day.localeCompare(x.day));
       if (kind === "time_entries")
         d.time_entries.sort((x, y) => y.starts.localeCompare(x.starts));
     }

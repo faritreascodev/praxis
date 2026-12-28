@@ -145,7 +145,46 @@ export type Review = {
   changes: string;
   next: string;
 };
+export type Account = Item & {
+  kind:
+    "cash" | "bank" | "savings" | "investment" | "receivable" | "card" | "loan";
+  opening: number;
+  target_cents: number | null;
+  due: string | null;
+  state: "active" | "archived";
+  detail: string;
+};
+export type Category = Item & {
+  kind: "expense" | "income";
+  budget_cents: number | null;
+};
+type Flow = Item & {
+  kind: "expense" | "income" | "transfer";
+  cents: number;
+  day: string;
+  account: string;
+  target: string | null;
+  category: string | null;
+  project: string | null;
+  detail: string;
+};
+export type Movement = Flow & {
+  plan?: string | null;
+  occurrence?: string | null;
+};
+export type Plan = Flow & {
+  repeat:
+    "weekly" | "biweekly" | "semimonthly" | "monthly" | "quarterly" | "yearly";
+  until: string | null;
+  auto: boolean;
+  state: "active" | "paused";
+  settled?: string | null;
+};
 export type Data = {
+  accounts: Account[];
+  categories: Category[];
+  plans: Plan[];
+  movements: Movement[];
   goals: Goal[];
   courses: Course[];
   skills: Skill[];
@@ -200,7 +239,11 @@ export async function api(
               ? "Ese intervalo se cruza con otro registro de tiempo."
               : path === "reviews"
                 ? "Ya existe una revisión de ese período."
-                : "Este registro cambió en otra pestaña. Actualiza antes de editar."
+                : path.startsWith("categories")
+                  ? "Ya existe una categoría con ese nombre o cambió en otra pestaña."
+                  : path.startsWith("accounts/") && method === "DELETE"
+                    ? "Esta cuenta tiene movimientos. Archívala para conservar el historial."
+                    : "Este registro cambió en otra pestaña. Actualiza antes de editar."
           : "No se pudo realizar la operación. Revisa los datos y la conexión.",
     );
   if (response.status !== 204) return response.json();
