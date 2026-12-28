@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type RefObject } from "react";
 import type { Note } from "./model";
 import type { ContentBlock } from "./blocks";
 
+import { mutate } from "./offline/client";
 type Job = { path: string; method: string; body: string; generation: number };
 type Status =
   "clean" | "pending" | "saving" | "saved" | "invalid" | "conflict" | "error";
@@ -134,12 +135,13 @@ export function useNoteSave(
     saving.current = true;
     report("saving");
     try {
-      const res = await fetch("/api/v1/" + next.path, {
-        method: next.method,
-        headers: { "Content-Type": "application/json" },
-        body: next.body,
-        signal: AbortSignal.timeout(15000),
-      });
+      const res = await mutate(
+        next.path,
+        next.method,
+        JSON.parse(next.body),
+        undefined,
+        AbortSignal.timeout(15000),
+      );
       if (!res.ok) {
         closing.current = false;
         if (res.status === 409) {

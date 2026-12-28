@@ -87,8 +87,8 @@ export function Navigation({
             try {
               await api("logout", {});
               location.reload();
-            } catch {
-              fail("No se pudo cerrar la sesión");
+            } catch (e) {
+              fail((e as Error).message);
             }
           }}
         >

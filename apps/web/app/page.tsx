@@ -18,6 +18,8 @@ import {
 } from "lucide-react";
 import { api, Note, Data, Task, State, today } from "./model";
 import { Discover } from "./discover";
+import { OfflinePanel } from "./offline/panel";
+import { listen } from "./offline/client";
 import { Login } from "./login";
 import { Navigation } from "./navigation";
 import { TaskEditor } from "./task-editor";
@@ -131,9 +133,21 @@ export default function Page() {
   }
   useEffect(() => {
     run();
+    const stop = listen((value) => {
+      set(value);
+      if (!value) {
+        setRecord(null);
+        show(false);
+        positions.dispose();
+        resetPositions(new Positions());
+        edit(null);
+        go("day");
+      }
+    });
     theme(localStorage.theme === "dark");
     const timer = setInterval(() => change(today()), 30000);
     return () => {
+      stop();
       clearInterval(timer);
     };
   }, []);
@@ -222,6 +236,7 @@ export default function Page() {
     day,
     state,
     project,
+    revision,
     priority = 0,
     note = null,
   }: Task) {
@@ -230,6 +245,7 @@ export default function Page() {
         id ? "tasks/" + id : "tasks",
         { title, day, state, project, priority, note },
         id ? "PUT" : "POST",
+        revision,
       ),
     );
   }
@@ -341,10 +357,11 @@ export default function Page() {
           <button aria-label="Menú" onClick={() => collapse(!compact)}>
             <PanelLeft />
           </button>
-          <button className="find" onClick={commands}>
+          <button aria-label="Buscar" className="find" onClick={commands}>
             <Search />
             Buscar <kbd>Ctrl K</kbd>
           </button>
+          <OfflinePanel data={data} />
           <button aria-label="Atajos de teclado" onClick={commands}>
             <Command />
           </button>
@@ -555,6 +572,7 @@ export default function Page() {
                 id ? kind + "/" + id : kind,
                 body,
                 id ? "PUT" : "POST",
+                record.kind === "events" ? record.item?.revision : undefined,
               );
               setRecord(null);
               if (!project && kind === "notes") read(result.id);

@@ -1,0 +1,89 @@
+.syncButton {
+  font-size: 13px;
+  color: var(--muted);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+}
+.syncButton[data-warning="true"] {
+  color: var(--ink);
+  background: color-mix(in srgb, #f6b139 18%, var(--bg));
+}
+.syncButton b {
+  border-radius: 18px;
+  background: var(--accent);
+  color: white;
+  padding: 1px 6px;
+}
+.syncPanel {
+  width: min(600px, 94vw);
+  max-height: 90dvh;
+  line-height: 1.55;
+}
+.syncPanel h2 {
+  font-size: 19px;
+}
+.choicesSync {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.compare {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 16px 0;
+}
+.compare > div {
+  background: var(--soft);
+  border-radius: 12px;
+  overflow: auto;
+  max-height: 33vh;
+  padding: 12px;
+  overflow-wrap: anywhere;
+}
+.compare p {
+  white-space: pre-wrap;
+}
+.installHelp {
+  padding: 10px;
+  line-height: 1.45;
+  background: var(--bg);
+}
+.installHelp button {
+  float: right;
+}
+.syncPanel button:disabled {
+  opacity: 1;
+  color: var(--muted);
+  background: var(--soft);
+}
+@media (max-width: 950px) {
+  .syncButton span {
+    display: none;
+  }
+  .syncButton {
+    gap: 2px;
+  }
+  .find kbd {
+    display: none;
+  }
+}
+@media (max-width: 440px) {
+  header .find {
+    font-size: 0;
+    gap: 0;
+  }
+  header .primary {
+    padding-inline: 6px;
+    gap: 4px;
+  }
+  .compare {
+    grid-template-columns: 1fr;
+  }
+  .compare > div {
+    max-height: 22vh;
+  }
+  .syncPanel {
+    padding: 15px;
+  }
+}

@@ -1,3 +1,5 @@
+import { useConnection } from "./offline/panel";
+import { offlineSearch } from "./offline/search";
 import { useEffect, useState } from "react";
 import {
   Search,
@@ -28,6 +30,9 @@ export function Discover({
   params: Record<string, string>;
   set: (p: Record<string, string>) => void;
 }) {
+  const connection = useConnection();
+  const local =
+    connection.enabled && (connection.offline || connection.pending > 0);
   const [response, show] = useState<Results | null>(null),
     [error, fail] = useState("");
   const offset = Number(params.offset || 0);
@@ -44,6 +49,10 @@ export function Discover({
     }
     const timer = setTimeout(async () => {
       try {
+        if (local) {
+          show(offlineSearch(data, params));
+          return;
+        }
         const result = await fetch("/api/v1/search?" + query, {
           signal: controller.signal,
         });
@@ -63,7 +72,7 @@ export function Discover({
       clearTimeout(timer);
       controller.abort();
     };
-  }, [query, net, params.from, params.to]);
+  }, [query, net, params.from, params.to, local]);
   function field(key: string) {
     return {
       value: params[key] || "",
@@ -78,6 +87,9 @@ export function Discover({
   }
   return (
     <div className="discover">
+      {local && (
+        <small>Buscando en la copia local. El orden puede variar.</small>
+      )}
       <div className="nodeQuery">
         <Search />
         <input

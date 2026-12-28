@@ -1,7 +1,7 @@
 export type Position = { id: string; x: number; y: number };
 type State =
   "idle" | "loading" | "unavailable" | "ready" | "saving" | "error" | "saved";
-const endpoint = "/api/v1/graph/positions";
+import { mutate, positions } from "./offline/client";
 
 // One instance per signed-in workspace. The queue survives navigation away from the canvas.
 export class Positions {
@@ -31,9 +31,7 @@ export class Positions {
     if (this.disposed || !["idle", "unavailable"].includes(this.state)) return;
     this.publish("loading");
     try {
-      const result = await fetch(endpoint, {
-        signal: AbortSignal.timeout(15000),
-      });
+      const result = await positions();
       if (!result.ok) throw Error();
       const rows: Position[] = await result.json();
       if (this.disposed) return;
@@ -64,13 +62,14 @@ export class Positions {
           batch.push(row);
           if (batch.length === 400) break;
         }
-        const result = await fetch(endpoint, {
-          method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(batch),
-          keepalive: true,
-          signal: AbortSignal.timeout(15000),
-        });
+        const result = await mutate(
+          "graph/positions",
+          "PUT",
+          batch as unknown as Record<string, unknown>,
+          undefined,
+          undefined,
+          true,
+        );
         if (!result.ok) throw Error();
         for (const row of batch)
           if (this.pending.get(row.id) === row) this.pending.delete(row.id);

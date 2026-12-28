@@ -1,3 +1,4 @@
+import { useConnection } from "./offline/panel";
 import { lazy, Suspense, useEffect, useState } from "react";
 import {
   Network as GraphIcon,
@@ -37,6 +38,7 @@ export default function Notes({
   action: (n: Note) => void;
   open: (t: Task) => void;
 }) {
+  const connection = useConnection();
   const [history, showHistory] = useState(false);
   const [book, filter] = useState(""),
     [q, search] = useState("");
@@ -108,7 +110,15 @@ export default function Notes({
               <GraphIcon />
               Ver grafo
             </button>
-            <button onClick={() => showHistory(true)}>
+            <button
+              disabled={!!connection.pending || connection.offline}
+              title={
+                connection.offline || connection.pending
+                  ? "Conecta y sincroniza para ver las versiones"
+                  : "Historial de versiones"
+              }
+              onClick={() => showHistory(true)}
+            >
               <History />
               Historial
             </button>

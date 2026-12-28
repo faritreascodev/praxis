@@ -1,3 +1,4 @@
+import { useConnection } from "./offline/panel";
 import { useNoteSave } from "./use-note-save";
 import { Blocks } from "./blocks";
 import { useEffect, useRef, useState } from "react";
@@ -41,6 +42,7 @@ export function EditorModal({
   error: string;
   project?: string;
 }) {
+  const connection = useConnection();
   const { item, kind } = editor;
   const ref = useRef<HTMLDialogElement>(null);
   const save = useNoteSave(
@@ -306,7 +308,10 @@ export function EditorModal({
                 (item ? "Versión " + save.revision : "Autoguardado activo")}
               {status === "pending" && "Cambios pendientes"}
               {status === "saving" && "Guardando…"}
-              {status === "saved" && "Guardado · Versión " + save.revision}
+              {status === "saved" &&
+                (connection.pending
+                  ? "Guardado en este dispositivo"
+                  : "Guardado · Versión " + save.revision)}
               {(status === "error" || status === "invalid") && save.message}
               {status === "error" && (
                 <button type="button" onClick={() => save.flush()}>
