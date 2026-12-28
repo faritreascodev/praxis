@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "tsx src/main.ts",
     "check": "tsc --noEmit",
-    "test": "tsx --test src/test.ts",
+    "test": "tsx --test src/test.ts src/life.test.ts",
     "setup": "tsx src/setup.ts"
   },
   "dependencies": {

@@ -4,7 +4,7 @@ import { blocks, markdown } from "./blocks.ts";
 import type { DB } from "./db.ts";
 const version = z.int().positive();
 const revision = z.coerce.number().int().positive().max(2147483647);
-const fields = z.strictObject({
+export const fields = z.strictObject({
   title: z.string().trim().min(1).max(240),
   project: z.uuid().nullable(),
   body: z.string().max(30000).optional(),

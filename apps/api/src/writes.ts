@@ -1,15 +1,10 @@
 import { z } from "zod";
 import type { DB } from "./db.ts";
 import type { Request, Response } from "express";
+import { columnsOf, encode, type Entity } from "./entities.ts";
 
-// SQL identifiers are server constants, never supplied by the caller.
-type Entity = "projects" | "tasks" | "events" | "journal";
-const columns: Record<Entity, string[]> = {
-  projects: ["name"],
-  tasks: ["title", "day", "state", "project", "note", "priority"],
-  events: ["title", "project", "day", "starts", "ends"],
-  journal: ["title", "project", "day", "debit", "credit", "cents"],
-};
+// SQL identifiers come from the entity registry, never from the caller.
+
 export async function write(
   db: DB,
   req: Request,
@@ -25,8 +20,8 @@ export async function write(
       create ? req.get("X-Praxis-Id") || crypto.randomUUID() : req.params.id,
     );
   const op = z.uuid().parse(req.get("X-Praxis-Op") || crypto.randomUUID());
-  const fields = columns[entity];
-  const args = [space, id, op, ...fields.map((f) => values[f])];
+  const fields = columnsOf(entity);
+  const args = [space, id, op, ...fields.map((f) => encode(values[f]))];
   const slots = fields.map((_, i) => "$" + (i + 4));
   if (create) {
     const [row] = await db.query(

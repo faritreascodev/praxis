@@ -401,7 +401,7 @@ test("persistencia, planificación, aislamiento y cierre", async () => {
     await db.close();
   }
 });
-import { task as schema } from "./task.ts";
+import { task as schema } from "./entities.ts";
 test("fecha civil y normalización", () => {
   const t = {
     title: "  Leer  ",

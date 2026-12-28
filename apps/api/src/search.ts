@@ -1,12 +1,19 @@
 import type { RequestHandler } from "express";
 import { z } from "zod";
 import type { DB } from "./db.ts";
+const linked = [
+  "projects",
+  "events",
+  "tasks",
+  "journal",
+  "goals",
+  "courses",
+  "skills",
+] as const;
 const filters = z
   .strictObject({
     q: z.string().trim().max(180).default(""),
-    kind: z
-      .enum(["notes", "projects", "events", "tasks", "journal"])
-      .optional(),
+    kind: z.enum(["notes", ...linked]).optional(),
     project: z.uuid().optional(),
     notebook: z.string().max(60).optional(),
     state: z.enum(["inbox", "todo", "doing", "done"]).optional(),
