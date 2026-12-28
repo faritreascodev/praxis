@@ -1,10 +1,13 @@
 // RFC 4180 with a detected separator. Spreadsheets in Spanish export with semicolons.
-export function parseCsv(text: string): string[][] {
+export const separators = [",", ";", "\t"];
+export function parseCsv(text: string, given?: string): string[][] {
   const source = text.replace(/^\uFEFF/, "");
   const head = source.split(/\r?\n/, 1)[0];
-  const separator = [",", ";", "\t"].reduce((best, s) =>
-    head.split(s).length > head.split(best).length ? s : best,
-  );
+  const separator =
+    given ??
+    separators.reduce((best, s) =>
+      head.split(s).length > head.split(best).length ? s : best,
+    );
   const rows: string[][] = [];
   let row: string[] = [],
     cell = "",
