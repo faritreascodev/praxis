@@ -206,6 +206,20 @@ test("persistencia, planificación, aislamiento y cierre", async () => {
         .expect(204);
     }
     await alice.put(pathEdge).set(origin).send(pair).expect(204);
+    const stale = {
+      "X-Praxis-Link": encodeURIComponent(JSON.stringify("Anterior")),
+    };
+    await alice
+      .put(pathEdge)
+      .set(origin)
+      .set(stale)
+      .send({ ...pair, label: "Nueva" })
+      .expect(409);
+    await alice
+      .delete(pathEdge + "/" + first + "/" + id)
+      .set(origin)
+      .set(stale)
+      .expect(409);
     await alice
       .put(pathEdge)
       .set(origin)
