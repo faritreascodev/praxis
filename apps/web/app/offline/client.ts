@@ -55,6 +55,7 @@ function display(local: Local, offline: boolean) {
   if (!offline) {
     delay = 4000;
     clearTimeout(timer);
+    timer = undefined;
   }
   live = local.data;
   publish({
@@ -98,7 +99,8 @@ export async function workspace() {
   return exclusive(async () => {
     let server: Data | null;
     try {
-      server = await space();
+      if (!navigator.onLine) throw TypeError("offline");
+      server = await space(live?.owner);
     } catch {
       const local = await active();
       if (!local || expired(local.data)) {
@@ -183,7 +185,7 @@ export async function logout() {
     });
     if (!result.ok && result.status !== 401)
       throw Error("No se pudo cerrar la sesión.");
-    await vault.remove(live.owner).catch(() => {});
+    if (status.enabled) await vault.remove(live.owner);
     await lock();
     channel?.postMessage("logout");
   });
@@ -219,7 +221,7 @@ export async function mutate(
     if (!local || expired(local.data) || local.data.owner !== session.owner)
       return unauthorised();
     const d = local.data;
-    if (navigator.onLine && !local.queue.length) {
+    if (navigator.onLine && !status.offline && !local.queue.length) {
       let result: Response | undefined;
       try {
         result = await send(d, c, signal, keepalive);
@@ -251,7 +253,10 @@ export async function mutate(
     const result = apply(local, c);
     local.queue.push(c);
     await vault.write(local);
-    display(local, !navigator.onLine || !local.blocked);
+    display(
+      local,
+      !navigator.onLine || status.offline || local.queue.length === 1,
+    );
     channel?.postMessage("queued");
     schedule();
     return Response.json(result, {
@@ -268,21 +273,38 @@ export async function positions() {
     const local = await active();
     if (local && !expired(local.data)) return Response.json(local.positions);
   }
-  return fetch(api + "graph/positions", {
+  const session = live;
+  const response = await fetch(api + "graph/positions", {
     signal: timeout(),
-    headers: live ? scoped(live.owner) : {},
+    headers: session ? scoped(session.owner) : {},
   });
+  if (session && status.enabled && response.ok) {
+    const rows = (await response.clone().json()) as Position[];
+    await exclusive(async () => {
+      const local = await active();
+      if (local?.data.owner === session.owner && !local.queue.length) {
+        local.positions = rows;
+        await vault.write(local);
+      }
+    });
+  }
+  return response;
 }
 let running = false;
 let timer: ReturnType<typeof setTimeout> | undefined;
 let delay = 4000;
 function schedule() {
-  clearTimeout(timer);
-  timer = setTimeout(() => void sync(), delay);
+  if (timer !== undefined) return;
+  timer = setTimeout(() => {
+    timer = undefined;
+    void sync();
+  }, delay);
   delay = Math.min(60000, delay * 2);
 }
 export async function sync(choice?: Choice, name?: string) {
   if (running || !live || !status.enabled) return;
+  clearTimeout(timer);
+  timer = undefined;
   running = true;
   publish({ syncing: true, error: undefined });
   try {
@@ -387,4 +409,23 @@ export function listen(update: (data: Data | null) => void) {
     channel = undefined;
     refresh = undefined;
   };
+}
+
+export async function cacheRestoredNote(owner: string, note: Note) {
+  if (!status.enabled) return;
+  await exclusive(async () => {
+    const local = await active();
+    if (
+      !local ||
+      local.data.owner !== owner ||
+      local.queue.some((c) => c.id === note.id)
+    )
+      return;
+    const index = local.data.notes.findIndex((n) => n.id === note.id);
+    if (index < 0 || local.data.notes[index].revision >= note.revision) return;
+    local.data.notes[index] = note;
+    await vault.write(local);
+    display(local, false);
+    channel?.postMessage("updated");
+  });
 }

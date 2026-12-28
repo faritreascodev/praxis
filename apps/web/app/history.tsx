@@ -3,6 +3,7 @@ import { History, RotateCcw, X } from "lucide-react";
 import { Note, Data, api } from "./model";
 import { NoteBody } from "./note-body";
 import "./history.css";
+import { cacheRestoredNote } from "./offline/client";
 type Summary = {
   revision: number;
   title: string;
@@ -103,7 +104,10 @@ export default function Versions({
         "/api/v1/" + path + "/" + selected + "/restore",
         {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: {
+            "X-Praxis-Owner": data.owner,
+            "Content-Type": "application/json",
+          },
           body: JSON.stringify({ revision: head, requestId: token.current }),
         },
       );
@@ -115,7 +119,9 @@ export default function Versions({
         );
         return;
       }
-      accept(await result.json());
+      const restored = await result.json();
+      await cacheRestoredNote(data.owner, restored);
+      accept(restored);
     } catch {
       fail(
         "No hubo confirmación. Puedes reintentar sin duplicar la restauración.",
