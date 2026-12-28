@@ -5,21 +5,23 @@ export async function connect(url = process.env.DATABASE_URL, path = ".data") {
   if (!url && process.env.NODE_ENV === "production")
     throw Error("DATABASE_URL requerida");
   const client = url
-    ? new pg.Client({ connectionString: url })
+    ? new pg.Pool({ connectionString: url, max: 8 })
     : new PGlite(path);
-  if (client instanceof pg.Client) await client.connect();
+  // An idle connection dropped by the server must not stop the process.
+  if (client instanceof pg.Pool)
+    client.on("error", (e) => console.error(JSON.stringify({ db: e.message })));
   async function query<T = Record<string, unknown>>(
     sql: string,
     args: unknown[] = [],
   ): Promise<T[]> {
     const result =
-      client instanceof pg.Client
+      client instanceof pg.Pool
         ? await client.query(sql, args)
         : await client.query(sql, args);
     return result.rows as T[];
   }
   await query("create table if not exists migrations(version int primary key)");
-  for (const version of [1, 2, 3, 4, 5, 6, 7, 8]) {
+  for (const version of Array.from({ length: 12 }, (_, i) => i + 1)) {
     if (
       (
         await query("select version from migrations where version=$1", [
@@ -29,17 +31,20 @@ export async function connect(url = process.env.DATABASE_URL, path = ".data") {
     )
       continue;
     const sql = await readFile(
-      new URL("../migrations/00" + version + ".sql", import.meta.url),
+      new URL(
+        "../migrations/" + String(version).padStart(3, "0") + ".sql",
+        import.meta.url,
+      ),
       "utf8",
     );
     const batch =
       "begin;" + sql + "insert into migrations values(" + version + ");commit;";
-    if (client instanceof pg.Client) await client.query(batch);
+    if (client instanceof pg.Pool) await client.query(batch);
     else await client.exec(batch);
   }
   return {
     query,
-    close: () => (client instanceof pg.Client ? client.end() : client.close()),
+    close: () => (client instanceof pg.Pool ? client.end() : client.close()),
   };
 }
 export type DB = Awaited<ReturnType<typeof connect>>;
