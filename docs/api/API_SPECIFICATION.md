@@ -45,3 +45,13 @@ DELETE mueve a la papelera. POST /trash/{id}/restore recupera el registro con la
 GET /export devuelve el formato praxis-2. POST /import acepta esa copia y las descargas anteriores, hasta 25 MB. Se valida entera y se guarda en una transacción. Lo existente no se sobrescribe, repetirla añade 0 y un proyecto con el mismo nombre se considera el mismo. Una copia de otra cuenta recibe identificadores nuevos.
 
 POST /password exige la contraseña actual y cierra las demás sesiones.
+
+## Ampliación 013
+
+Módulos nuevos: accounts, categories, plans y movements. Los importes son centavos enteros de USD y siempre positivos. El tipo indica el sentido. Una transferencia exige target distinto de account y no admite category. La categoría debe ser del mismo tipo que el movimiento, o se responde 404.
+
+Los saldos no se guardan. Se calculan desde opening y los movimientos. En card y loan, opening es la deuda inicial.
+
+GET /workspace registra antes las fechas vencidas de los recurrentes con auto. Cada fecha se registra una vez aunque coincidan varias peticiones. Con auto en false, el cliente resuelve la fecha pendiente más antigua con PUT /plans/{id}/occurrences/{day} y el importe real, o la omite con skip. Los campos plan, occurrence y settled son de solo lectura.
+
+DELETE /accounts/{id} responde 409 si la cuenta tiene movimientos o recurrentes. Se debe archivar. POST /journal sigue disponible para asientos manuales, que no cambian el saldo de las cuentas.

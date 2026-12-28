@@ -10,6 +10,7 @@ Espacio personal en español para conectar objetivos, trabajo, aprendizaje, háb
 - **Tareas** con plan, fecha límite, pasos, prioridad y repetición. Al completar una recurrente aparece la siguiente.
 - **Objetivos** por año con resultados clave. El avance sale de las mediciones, no de las tareas cerradas.
 - **Aprendizaje** con biblioteca, importación CSV con vista previa y competencias. Terminar un curso no sube el nivel. Lo hace la evidencia.
+- **Dinero** registra tu sueldo en su fecha, tus gastos, tarjetas, deudas y metas de ahorro. Muestra lo disponible, lo que queda de cada presupuesto y la previsión de fin de mes.
 - **Enfoque** mide sesiones sin solapes. **Hábitos** y **Revisiones** cierran la semana.
 - **Modo offline** permite trabajar sin red y resolver conflictos al volver.
 - **Datos y ajustes** contiene la papelera, la copia, la importación y el cambio de contraseña.
@@ -44,21 +45,21 @@ El grafo guarda las posiciones al soltar cada nodo. **Redistribuir** afecta solo
 1. Pulsa **N** y escribe una nota en Markdown. Elige un cuaderno y añade una etiqueta como #lectura en el texto.
 2. Crea otra nota y abre **Vincular notas**. La primera mostrará un enlace de regreso.
 3. En la nota, elige **Crear tarea**. Asígnale una fecha y proyecto. Abre la tarea desde el calendario para volver a la fuente.
-4. En el proyecto, revisa la lista o el Kanban y agrega un evento o un asiento asociado.
+4. En el proyecto, revisa la lista o el Kanban y agrega un evento o un gasto asociado.
 5. En **Mi día**, consulta tus tareas, la agenda y las notas fijadas. Descarga una copia desde **Datos y ajustes**.
 
 | Tecla | Acción |
 |---|---|
 | Ctrl/Cmd + K, / o ? | Buscar y ejecutar comandos |
 | ↑ ↓, Enter, Esc | Navegar, abrir y cerrar la paleta |
-| T, N, E, P, A | Crear tarea, nota, evento, proyecto o asiento |
-| 1–8 | Mi día, bandeja, tareas, notas, calendario, contabilidad, grafo y búsqueda |
+| T, N, E, P, A | Crear tarea, nota, evento, proyecto o movimiento de dinero |
+| 1–8 | Mi día, bandeja, tareas, notas, calendario, dinero, grafo y búsqueda |
 | H, U | Inicio y Próximamente |
 | O, R, L | Objetivos, hábitos y aprendizaje |
 | F, V | Enfoque y revisiones |
 | , | Datos y ajustes |
 
-Las teclas individuales se desactivan al escribir. El calendario usa hora civil local. El diario admite una moneda (USD), seis cuentas y asientos simples. Para corregirlos, registra el inverso. La aplicación está en desarrollo para uso personal.
+Las teclas individuales se desactivan al escribir. El calendario usa hora civil local. El dinero se registra en USD. Los movimientos se corrigen directamente. Los asientos manuales del Libro se corrigen con el inverso. La aplicación está en desarrollo para uso personal.
 
 [Arquitectura](docs/architecture/SYSTEM_DESIGN.md) · [STRIDE](docs/architecture/STRIDE.md) · [API](docs/api/openapi.yaml) · [Estado](docs/roadmap/IMPLEMENTATION_STATUS.md) · [Riesgos](docs/architecture/SECURITY.md)
 

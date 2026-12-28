@@ -79,3 +79,18 @@ erDiagram
 - 012 crea trash y las funciones que apartan, recuperan e importan en una transacción.
 
 Los resultados clave y los pasos de una tarea son listas JSONB acotadas porque se editan siempre con su registro. Hay una revisión por tipo y período. Ver [ADR 005](../adr/005-registry-recurrence-and-trash.md).
+
+## Migración 013
+
+```mermaid
+erDiagram
+ accounts ||--o{ movements : origen
+ accounts o|--o{ movements : destino
+ categories o|--o{ movements : clasifica
+ plans o|--o{ movements : genera
+ accounts ||--o{ plans : origen
+ categories o|--o{ plans : clasifica
+ projects o|--o{ movements : imputa
+```
+
+La clave de espacio, recurrente y fecha impide registrar dos veces el mismo pago. La clave foránea de categoría incluye el tipo. Una meta de ahorro es una cuenta con target_cents y due. Ver [ADR 006](../adr/006-money.md).

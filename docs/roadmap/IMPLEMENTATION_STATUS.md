@@ -10,19 +10,19 @@
 | Objetivos | Ciclos anuales, áreas y resultados clave ponderados | Historial de mediciones |
 | Aprendizaje | Biblioteca, importación CSV, competencias y evidencias | XLSX y rutas de aprendizaje |
 | Tiempo y hábitos | Temporizador, registro manual, hábitos semanales y revisiones por período | Informes comparativos |
-| Contabilidad | Asiento simple USD, diario, caja y banco, resultado acumulado | Presupuestos, metas de ahorro, cuentas configurables, conciliación e informes |
+| Dinero | Cuentas, tarjetas y deudas, movimientos, sueldo y pagos recurrentes, presupuesto por categoría, metas de ahorro, previsión del mes y libro | Importar extractos, conciliación, otras monedas e intereses |
 | Segundo cerebro | Grafo con posiciones persistentes, relaciones, búsqueda SQL y filtros | Optimización para grandes volúmenes |
-| Datos | Papelera, exportación e importación verificadas, migraciones 001 a 012 | Retención configurable y paginación |
+| Datos | Papelera, exportación e importación verificadas, migraciones 001 a 013 | Retención configurable y paginación |
 | Sin conexión | PWA instalable, cola local, conflictos con elección de versión | Notificaciones push |
 
 ## Verificación
 
 - apps/api/src/test.ts y life.test.ts cubren acceso, aislamiento, concurrencia, recurrencia, papelera, copia y restauración.
-- apps/web/unit cubre fechas, métricas, CSV, ICS y la cola sin conexión.
+- apps/web/unit cubre fechas, métricas, finanzas, CSV, ICS y la cola sin conexión.
 - apps/web/tests recorre los flujos en Chromium y revisa accesibilidad y ancho móvil.
 - apps/web/compat comprueba el modo sin conexión en Chromium, Firefox y WebKit.
 - El CI ejecuta life.test.ts sobre PostgreSQL 17. Compose, el proxy HTTPS y el rol limitado siguen sin validarse en un servidor.
 
 Universidad, carrera y la aplicación Flutter no se han iniciado.
 
-Siguiente entrega recomendada. Presupuestos y metas de ahorro, recordatorios y carga incremental del espacio.
+Siguiente entrega recomendada. Importar extractos bancarios, recordatorios y carga incremental del espacio.

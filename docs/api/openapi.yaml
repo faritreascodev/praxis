@@ -1,5 +1,5 @@
 openapi: 3.1.0
-info: { title: PRAXIS, version: 0.4.0 }
+info: { title: PRAXIS, version: 0.5.0 }
 servers: [{ url: /api/v1 }]
 security: [{ session: [] }]
 paths:
@@ -785,6 +785,215 @@ paths:
       responses:
         "204": { description: Contraseña cambiada y demás sesiones cerradas }
         "403": { description: Contraseña actual incorrecta }
+  /accounts:
+    post:
+      parameters:
+        - { $ref: "#/components/parameters/ResourceId" }
+        - { $ref: "#/components/parameters/OperationId" }
+        - { $ref: "#/components/parameters/Owner" }
+      requestBody: { $ref: "#/components/requestBodies/Account" }
+      responses:
+        "201": { description: Cuenta }
+        "400": { description: Datos inválidos }
+        "404": { description: Referencia no disponible }
+        "409": { description: Duplicado }
+  /accounts/{id}:
+    put:
+      parameters:
+        - {
+            name: id,
+            in: path,
+            required: true,
+            schema: { type: string, format: uuid },
+          }
+        - { $ref: "#/components/parameters/OperationId" }
+        - { $ref: "#/components/parameters/Owner" }
+        - { $ref: "#/components/parameters/Revision" }
+      requestBody: { $ref: "#/components/requestBodies/Account" }
+      responses:
+        "200": { description: Cambio guardado }
+        "404": { description: Registro no disponible }
+        "409": { description: Revisión desactualizada }
+    delete:
+      summary: Mover a la papelera
+      parameters:
+        - {
+            name: id,
+            in: path,
+            required: true,
+            schema: { type: string, format: uuid },
+          }
+        - { $ref: "#/components/parameters/Revision" }
+      responses:
+        "204": { description: En la papelera }
+        "404": { description: Registro no disponible }
+        "409":
+          { description: "Revisión desactualizada, o cuenta con movimientos" }
+  /categories:
+    post:
+      parameters:
+        - { $ref: "#/components/parameters/ResourceId" }
+        - { $ref: "#/components/parameters/OperationId" }
+        - { $ref: "#/components/parameters/Owner" }
+      requestBody: { $ref: "#/components/requestBodies/Category" }
+      responses:
+        "201": { description: Categoría }
+        "400": { description: Datos inválidos }
+        "404": { description: Referencia no disponible }
+        "409": { description: Duplicado }
+  /categories/{id}:
+    put:
+      parameters:
+        - {
+            name: id,
+            in: path,
+            required: true,
+            schema: { type: string, format: uuid },
+          }
+        - { $ref: "#/components/parameters/OperationId" }
+        - { $ref: "#/components/parameters/Owner" }
+        - { $ref: "#/components/parameters/Revision" }
+      requestBody: { $ref: "#/components/requestBodies/Category" }
+      responses:
+        "200": { description: Cambio guardado }
+        "404": { description: Registro no disponible }
+        "409": { description: Revisión desactualizada }
+    delete:
+      summary: Mover a la papelera
+      parameters:
+        - {
+            name: id,
+            in: path,
+            required: true,
+            schema: { type: string, format: uuid },
+          }
+        - { $ref: "#/components/parameters/Revision" }
+      responses:
+        "204": { description: En la papelera }
+        "404": { description: Registro no disponible }
+        "409": { description: "Revisión desactualizada" }
+  /plans:
+    post:
+      parameters:
+        - { $ref: "#/components/parameters/ResourceId" }
+        - { $ref: "#/components/parameters/OperationId" }
+        - { $ref: "#/components/parameters/Owner" }
+      requestBody: { $ref: "#/components/requestBodies/Plan" }
+      responses:
+        "201": { description: Recurrente }
+        "400": { description: Datos inválidos }
+        "404": { description: Referencia no disponible }
+        "409": { description: Duplicado }
+  /plans/{id}:
+    put:
+      parameters:
+        - {
+            name: id,
+            in: path,
+            required: true,
+            schema: { type: string, format: uuid },
+          }
+        - { $ref: "#/components/parameters/OperationId" }
+        - { $ref: "#/components/parameters/Owner" }
+        - { $ref: "#/components/parameters/Revision" }
+      requestBody: { $ref: "#/components/requestBodies/Plan" }
+      responses:
+        "200": { description: Cambio guardado }
+        "404": { description: Registro no disponible }
+        "409": { description: Revisión desactualizada }
+    delete:
+      summary: Mover a la papelera
+      parameters:
+        - {
+            name: id,
+            in: path,
+            required: true,
+            schema: { type: string, format: uuid },
+          }
+        - { $ref: "#/components/parameters/Revision" }
+      responses:
+        "204": { description: En la papelera }
+        "404": { description: Registro no disponible }
+        "409": { description: "Revisión desactualizada" }
+  /movements:
+    post:
+      parameters:
+        - { $ref: "#/components/parameters/ResourceId" }
+        - { $ref: "#/components/parameters/OperationId" }
+        - { $ref: "#/components/parameters/Owner" }
+      requestBody: { $ref: "#/components/requestBodies/Movement" }
+      responses:
+        "201": { description: Movimiento }
+        "400": { description: Datos inválidos }
+        "404": { description: Referencia no disponible }
+        "409": { description: Duplicado }
+  /movements/{id}:
+    put:
+      parameters:
+        - {
+            name: id,
+            in: path,
+            required: true,
+            schema: { type: string, format: uuid },
+          }
+        - { $ref: "#/components/parameters/OperationId" }
+        - { $ref: "#/components/parameters/Owner" }
+        - { $ref: "#/components/parameters/Revision" }
+      requestBody: { $ref: "#/components/requestBodies/Movement" }
+      responses:
+        "200": { description: Cambio guardado }
+        "404": { description: Registro no disponible }
+        "409": { description: Revisión desactualizada }
+    delete:
+      summary: Mover a la papelera
+      parameters:
+        - {
+            name: id,
+            in: path,
+            required: true,
+            schema: { type: string, format: uuid },
+          }
+        - { $ref: "#/components/parameters/Revision" }
+      responses:
+        "204": { description: En la papelera }
+        "404": { description: Registro no disponible }
+        "409": { description: "Revisión desactualizada" }
+  /plans/{id}/occurrences/{day}:
+    put:
+      summary: Registrar u omitir la fecha pendiente más antigua
+      parameters:
+        - {
+            name: id,
+            in: path,
+            required: true,
+            schema: { type: string, format: uuid },
+          }
+        - {
+            name: day,
+            in: path,
+            required: true,
+            schema: { type: string, format: date },
+          }
+        - { $ref: "#/components/parameters/OperationId" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [cents]
+              properties:
+                cents: { type: integer, minimum: 1, maximum: 2147483647 }
+                skip: { type: boolean, default: false }
+      responses:
+        "204":
+          { description: Fecha resuelta. Repetir la petición no la duplica }
+        "404": { description: Recurrente no disponible }
+        "409":
+          {
+            description: Hay una fecha anterior pendiente o no pertenece a la serie,
+          }
 components:
   parameters:
     ResourceId:
@@ -828,6 +1037,87 @@ components:
   securitySchemes:
     session: { type: apiKey, in: cookie, name: sid }
   requestBodies:
+    Account:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required: [title, kind]
+            properties:
+              title: { type: string, minLength: 1, maxLength: 240 }
+              kind:
+                {
+                  enum:
+                    [cash, bank, savings, investment, receivable, card, loan],
+                }
+              opening:
+                {
+                  type: integer,
+                  default: 0,
+                  description: "Centavos. En card y loan, lo que se debe",
+                }
+              target_cents: { type: [integer, "null"], minimum: 1 }
+              due: { type: [string, "null"], format: date }
+              state: { enum: [active, archived], default: active }
+              detail: { type: string, maxLength: 10000, default: "" }
+    Category:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required: [title, kind]
+            properties:
+              title: { type: string, minLength: 1, maxLength: 240 }
+              kind: { enum: [expense, income] }
+              budget_cents: { type: [integer, "null"], minimum: 1 }
+    Plan:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required: [title, kind, cents, account, day, repeat]
+            properties:
+              title: { type: string, minLength: 1, maxLength: 240 }
+              kind: { enum: [expense, income, transfer] }
+              cents: { type: integer, minimum: 1, maximum: 2147483647 }
+              account: { type: string, format: uuid }
+              target: { type: [string, "null"], format: uuid }
+              category: { type: [string, "null"], format: uuid }
+              project: { type: [string, "null"], format: uuid }
+              day: { type: string, format: date }
+              detail: { type: string, maxLength: 10000, default: "" }
+              repeat:
+                {
+                  enum:
+                    [weekly, biweekly, semimonthly, monthly, quarterly, yearly],
+                }
+              until: { type: [string, "null"], format: date }
+              auto: { type: boolean, default: false }
+              state: { enum: [active, paused], default: active }
+    Movement:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required: [title, kind, cents, account, day]
+            properties:
+              title: { type: string, minLength: 1, maxLength: 240 }
+              kind: { enum: [expense, income, transfer] }
+              cents: { type: integer, minimum: 1, maximum: 2147483647 }
+              account: { type: string, format: uuid }
+              target: { type: [string, "null"], format: uuid }
+              category: { type: [string, "null"], format: uuid }
+              project: { type: [string, "null"], format: uuid }
+              day: { type: string, format: date }
+              detail: { type: string, maxLength: 10000, default: "" }
     Project:
       required: true
       content:

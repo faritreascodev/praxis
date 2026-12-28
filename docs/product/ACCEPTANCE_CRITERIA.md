@@ -28,3 +28,13 @@
 - La importación CSV muestra una vista previa, señala filas inválidas y omite duplicados.
 - Sin conexión se puede crear un hábito y marcarlo. Al volver la red se sincroniza una sola vez.
 - Las vistas principales superan las comprobaciones automáticas WCAG A y AA en claro y oscuro y no se desbordan a 390 px.
+
+## Dinero
+
+- El sueldo automático se registra una vez por fecha, aunque se abra en dos pestañas. Editarlo o eliminarlo no lo duplica.
+- Un gasto variable pide confirmar el importe y se puede omitir.
+- Pagar con tarjeta aumenta la deuda y cuenta como gasto. Pagar la tarjeta es una transferencia y no se cuenta otra vez.
+- El límite mensual muestra lo que queda o el exceso con texto, no solo con color.
+- La previsión de fin de mes parte de banco y efectivo y suma solo lo pendiente.
+- Una cuenta con movimientos no se puede eliminar. Otra cuenta de usuario no puede usarla.
+- Se puede empezar y anotar gastos sin conexión. Al volver la red se guardan una vez.
