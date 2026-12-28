@@ -77,3 +77,19 @@
   position: sticky;
   bottom: 0;
 }
+.discard {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 12px;
+  background: var(--soft);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.discard .line {
+  margin-top: 8px;
+}
+.discard button:first-child {
+  color: var(--ink);
+  background: var(--bg);
+}

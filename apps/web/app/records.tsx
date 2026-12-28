@@ -38,16 +38,42 @@ export function EditorModal({
   error: string;
   project?: string;
 }) {
+  const { item, kind } = editor;
+  const [dirty, markDirty] = useState(false);
+  const [discard, askDiscard] = useState(false);
+  function dismiss() {
+    if (busy) return;
+    if (kind === "notes" && dirty) askDiscard(true);
+    else close();
+  }
+  useEffect(() => {
+    if (!dirty || kind !== "notes") return;
+    function warn(e: BeforeUnloadEvent) {
+      e.preventDefault();
+      e.returnValue = true;
+    }
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty, kind]);
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     ref.current?.showModal();
     ref.current?.querySelector("input")?.focus();
   }, []);
-  const { item, kind } = editor;
+
   const [debit, setDebit] = useState("Gastos");
   return (
-    <dialog className="editor" ref={ref} onCancel={close}>
+    <dialog
+      className="editor"
+      ref={ref}
+      onCancel={(e) => {
+        e.preventDefault();
+        if (discard) askDiscard(false);
+        else dismiss();
+      }}
+    >
       <form
+        onChange={() => markDirty(true)}
         onKeyDown={(e) => {
           if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s") {
             e.preventDefault();
@@ -86,10 +112,23 @@ export function EditorModal({
                 : "Editar evento"
               : names[kind]}
           </h2>
-          <button aria-label="Cerrar" type="button" onClick={close}>
+          <button aria-label="Cerrar" type="button" onClick={dismiss}>
             <X />
           </button>
         </div>
+        {discard && (
+          <div role="alert" className="discard">
+            <b>¿Descartar los cambios de la nota?</b>
+            <div className="line">
+              <button type="button" autoFocus onClick={() => askDiscard(false)}>
+                Seguir editando
+              </button>
+              <button type="button" onClick={close}>
+                Descartar
+              </button>
+            </div>
+          </div>
+        )}
         {kind === "events" && item && (
           <button
             type="button"
@@ -117,7 +156,7 @@ export function EditorModal({
         </label>
         {editor.kind === "notes" ? (
           <>
-            <Blocks note={editor.item} />
+            <Blocks note={editor.item} changed={() => markDirty(true)} />
             <div className="pair">
               <label>
                 Cuaderno

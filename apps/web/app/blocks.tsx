@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import {
   ArrowUp,
   ArrowDown,
@@ -24,22 +24,37 @@ export type ContentBlock = {
 };
 type Row = ContentBlock & { key: string };
 const row = (b: ContentBlock): Row => ({ ...b, key: crypto.randomUUID() });
-export function Blocks({ note }: { note?: Note }) {
-  const [rows, set] = useState<Row[]>(() =>
+export function Blocks({
+  note,
+  changed,
+}: {
+  note?: Note;
+  changed: () => void;
+}) {
+  const [rows, update] = useState<Row[]>(() =>
     (note?.blocks || [{ type: "text" as const, text: note?.body || "" }]).map(
       row,
     ),
   );
+  function set(next: Row[]) {
+    changed();
+    update(next);
+  }
   const [removed, remember] = useState<{ block: Row; index: number }>();
   const root = useRef<HTMLDivElement>(null);
   function change(index: number, patch: Partial<ContentBlock>) {
     set(rows.map((r, i) => (i === index ? { ...r, ...patch } : r)));
   }
+  const pending = useRef<number | null>(null);
   function focus(i: number) {
-    requestAnimationFrame(() =>
-      root.current?.querySelectorAll("textarea")[i]?.focus(),
-    );
+    pending.current = i;
   }
+  useLayoutEffect(() => {
+    if (pending.current !== null) {
+      root.current?.querySelectorAll("textarea")[pending.current]?.focus();
+      pending.current = null;
+    }
+  }, [rows]);
   function insert(index: number, b = row({ type: "text", text: "" })) {
     if (rows.length >= 200) return;
     const next = [...rows];
