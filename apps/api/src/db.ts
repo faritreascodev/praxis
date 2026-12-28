@@ -14,14 +14,18 @@ export async function connect(url = process.env.DATABASE_URL, path = ".data") {
     sql: string,
     args: unknown[] = [],
   ): Promise<T[]> {
-    const result =
-      client instanceof pg.Pool
-        ? await client.query(sql, args)
-        : await client.query(sql, args);
-    return result.rows as T[];
+    if (!(client instanceof pg.Pool))
+      return (await client.query(sql, args)).rows as T[];
+    // Each call is one transaction. PostgreSQL undoes the victim of a deadlock, so repeating is safe.
+    for (let left = 3; ; left--)
+      try {
+        return (await client.query(sql, args)).rows as T[];
+      } catch (e) {
+        if ((e as { code?: string }).code !== "40P01" || !left) throw e;
+      }
   }
   await query("create table if not exists migrations(version int primary key)");
-  for (const version of Array.from({ length: 14 }, (_, i) => i + 1)) {
+  for (const version of Array.from({ length: 16 }, (_, i) => i + 1)) {
     if (
       (
         await query("select version from migrations where version=$1", [

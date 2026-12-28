@@ -186,8 +186,24 @@ const movement = z
     category: id,
     project: id,
     detail,
+    debt: id,
+    installment: z.int().min(1).max(600).nullable().default(null),
   })
-  .refine(balanced);
+  .refine(balanced)
+  .refine(
+    (m) =>
+      !m.debt === !m.installment &&
+      (!m.debt ||
+        (m.kind === "transfer" && [m.account, m.target].includes(m.debt))),
+  );
+const rhythm = z.enum([
+  "weekly",
+  "biweekly",
+  "semimonthly",
+  "monthly",
+  "quarterly",
+  "yearly",
+]);
 const plan = z
   .strictObject({
     title,
@@ -198,14 +214,7 @@ const plan = z
     category: id,
     project: id,
     day,
-    repeat: z.enum([
-      "weekly",
-      "biweekly",
-      "semimonthly",
-      "monthly",
-      "quarterly",
-      "yearly",
-    ]),
+    repeat: rhythm,
     until: date,
     auto: z.boolean().default(false),
     state: z.enum(["active", "paused"]).default("active"),
@@ -239,23 +248,35 @@ export const schemas = {
     per_week: z.int().min(1).max(7).default(7),
     state: z.enum(["active", "paused"]).default("active"),
   }),
-  accounts: z.strictObject({
-    title,
-    kind: z.enum([
-      "cash",
-      "bank",
-      "savings",
-      "investment",
-      "receivable",
-      "card",
-      "loan",
-    ]),
-    opening: z.int().min(-1e14).max(1e14).default(0),
-    target_cents: amountCents,
-    due: date,
-    state: z.enum(["active", "archived"]).default("active"),
-    detail,
-  }),
+  accounts: z
+    .strictObject({
+      title,
+      kind: z.enum([
+        "cash",
+        "bank",
+        "savings",
+        "investment",
+        "receivable",
+        "card",
+        "loan",
+      ]),
+      opening: z.int().min(-1e14).max(1e14).default(0),
+      target_cents: amountCents,
+      due: date,
+      state: z.enum(["active", "archived"]).default("active"),
+      detail,
+      party: z.string().trim().max(160).default(""),
+      installments: z.int().min(1).max(600).nullable().default(null),
+      repeat: rhythm.nullable().default(null),
+    })
+    .refine((a) =>
+      a.installments === null
+        ? a.repeat === null
+        : a.repeat !== null &&
+          !!a.due &&
+          a.opening > 0 &&
+          ["loan", "receivable"].includes(a.kind),
+    ),
   categories: z.strictObject({
     title,
     kind: z.enum(["expense", "income"]),

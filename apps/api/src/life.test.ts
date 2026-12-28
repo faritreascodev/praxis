@@ -540,6 +540,158 @@ test("cuentas, movimientos, recurrentes y conservación del historial", async ()
   }
 });
 
+test("deudas por cuotas, sin pagos repetidos y con deshacer", async () => {
+  const { db, client } = await setup();
+  try {
+    const a = await client(),
+      b = await client();
+    const bank = await a.make("accounts", { title: "Banco", kind: "bank" });
+    const owed = {
+      title: "Laptop",
+      kind: "loan",
+      opening: 100000,
+      party: "Almacén",
+      installments: 3,
+      repeat: "monthly",
+      due: "2027-01-31",
+    };
+    const debt = await a.make("accounts", owed);
+    await a.call("post", "accounts", 400, { ...owed, due: null });
+    await a.call("post", "accounts", 400, { ...owed, repeat: null });
+    await a.call("post", "accounts", 400, { ...owed, kind: "bank" });
+    const pay = {
+      title: "Cuota 1",
+      kind: "transfer",
+      day: "2027-01-31",
+      cents: 33334,
+      account: bank,
+      target: debt,
+      debt,
+      installment: 1,
+    };
+    await a.call("post", "movements", 400, { ...pay, installment: null });
+    await a.call("post", "movements", 400, { ...pay, target: null });
+    await a.call("post", "movements", 400, {
+      ...pay,
+      debt: crypto.randomUUID(),
+    });
+    await b.call("post", "movements", 404, pay);
+    // Two devices mark the same installment at the same time. Only one payment stays.
+    const sent = await Promise.allSettled(
+      [1, 2].map(() => a.call("post", "movements", 201, pay)),
+    );
+    assert.equal(sent.filter((r) => r.status === "fulfilled").length, 1);
+    const [first] = (await a.space()).movements;
+    await a.call("delete", "movements/" + first.id, 204);
+    const again = await a.make("movements", pay);
+    // The undone payment cannot come back while another one covers its place.
+    await a.call("post", `trash/${first.id}/restore`, 409);
+    await a.call("delete", "movements/" + again, 204);
+    await a.call("post", `trash/${first.id}/restore`, 200);
+    await a.call("delete", "accounts/" + debt, 409);
+    const file = await a.call("get", "export", 200);
+    await b.call("post", "import", 200, file);
+    const copy = await b.space();
+    assert.equal(copy.movements[0].installment, 1);
+    assert.equal(
+      copy.accounts.find((x: Row) => x.kind === "loan").installments,
+      3,
+    );
+  } finally {
+    await db.close();
+  }
+});
+test("versión del espacio, avisos en vivo y dispositivos", async () => {
+  const { db, server, client } = await setup();
+  const http = server.listen(0, "127.0.0.1");
+  try {
+    const a = await client(),
+      b = await client();
+    const v = async () => (await a.space()).version as number;
+    const start = await v();
+    assert.equal(await v(), start);
+    const t = await a.make("tasks", task);
+    assert.ok((await v()) > start);
+    const same = await v();
+    await a.call("get", "workspace", 304, undefined, {
+      "If-None-Match": `"${same}"`,
+    });
+    await b.make("tasks", task);
+    assert.equal(await v(), same);
+
+    // Another device of the same account hears the change, and nobody else does.
+    const { port } = http.address() as { port: number };
+    const url = `http://127.0.0.1:${port}${base}`;
+    const enter = async (user: object, agent: string) => {
+      const r = await fetch(url + "login", {
+        method: "POST",
+        headers: {
+          ...origin,
+          "Content-Type": "application/json",
+          "User-Agent": agent,
+        },
+        body: JSON.stringify({ ...user, remember: "on" }),
+      });
+      assert.equal(r.status, 204);
+      return r.headers.get("set-cookie")!;
+    };
+    const cookie = await enter(
+      a.user,
+      "Mozilla/5.0 (Linux; Android 16) Chrome/140",
+    );
+    assert.match(cookie, /HttpOnly/);
+    assert.match(cookie, /SameSite=Strict/);
+    const stream = await fetch(url + "changes", {
+      headers: { Cookie: cookie.split(";")[0] },
+    });
+    assert.match(stream.headers.get("content-type")!, /event-stream/);
+    const reader = stream.body!.getReader();
+    const next = async () => {
+      const { value, done } = await reader.read();
+      return done ? null : JSON.parse(new TextDecoder().decode(value).slice(6));
+    };
+    assert.deepEqual(await next(), { version: same });
+    await b.call("delete", "tasks/" + (await b.space()).tasks[0].id, 204);
+    await a.call("delete", "tasks/" + t, 204, undefined, {
+      "X-Praxis-Client": "pc",
+    });
+    const heard = await next();
+    assert.equal(heard.by, "pc");
+    assert.ok(heard.version > same);
+
+    const devices = (await a.call("get", "sessions", 200)) as unknown as Row[];
+    assert.equal(devices.length, 2);
+    const phone = devices.find((d) => !d.current)!;
+    assert.equal(phone.label, "Chrome en Android");
+    assert.ok(phone.lasting);
+    assert.ok(!("token" in phone));
+    await b.call("delete", "sessions/" + phone.id, 404);
+    await a.call("delete", "sessions/" + phone.id, 204);
+    assert.equal(await next(), null);
+    assert.equal(
+      (
+        await fetch(url + "workspace", {
+          headers: { Cookie: cookie.split(";")[0] },
+        })
+      ).status,
+      401,
+    );
+    // Many changes at once keep every record and end in one picture.
+    await Promise.all(
+      Array.from({ length: 12 }, (_, i) =>
+        i % 2
+          ? a.make("tasks", { ...task, title: "T" + i })
+          : a.make("goals", { ...goal, title: "G" + i }),
+      ),
+    );
+    const end = await a.space();
+    assert.equal(end.tasks.length + end.goals.length, 12);
+  } finally {
+    http.closeAllConnections();
+    http.close();
+    await db.close();
+  }
+});
 test("cambiar la contraseña cierra las demás sesiones", async () => {
   const { db, server, client } = await setup();
   try {
