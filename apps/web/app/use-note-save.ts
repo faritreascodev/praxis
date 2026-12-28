@@ -32,6 +32,7 @@ export function useNoteSave(
   const [discard, ask] = useState(false);
   const blocks = useRef<() => ContentBlock[]>(() => []);
   const current = useRef(original);
+  const copied = useRef(false);
   const generation = useRef(0),
     ack = useRef(0);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -115,7 +116,7 @@ export function useNoteSave(
     if (close) closing.current = true;
     if (saving.current) return;
     if (ack.current === generation.current) {
-      if (close) finish(current.current);
+      if (close) finish(current.current, copied.current);
       return;
     }
     deadline.current = 0;
@@ -123,7 +124,7 @@ export function useNoteSave(
     if (next === null) {
       ack.current = generation.current;
       report("saved");
-      if (closing.current) finish(current.current);
+      if (closing.current) finish(current.current, copied.current);
       return;
     }
     if (!next) {
@@ -178,7 +179,7 @@ export function useNoteSave(
       else schedule();
     } else {
       report("saved");
-      if (closing.current) finish(current.current);
+      if (closing.current) finish(current.current, copied.current);
     }
   }
   function dismiss() {
@@ -190,7 +191,7 @@ export function useNoteSave(
       clearTimeout(timer.current);
       paused.current = true;
       ask(true);
-    } else finish(current.current);
+    } else finish(current.current, copied.current);
   }
   function resume() {
     paused.current = false;
@@ -198,6 +199,7 @@ export function useNoteSave(
     if (!conflict.current) schedule();
   }
   function copy() {
+    copied.current = true;
     current.current = undefined;
     retry.current = null;
     conflict.current = false;

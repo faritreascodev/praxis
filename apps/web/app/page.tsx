@@ -533,6 +533,7 @@ export default function Page() {
           finish={(note, refresh) => {
             setRecord(null);
             if (refresh) {
+              if (note && !project) read(note.id);
               void run();
               return;
             }
