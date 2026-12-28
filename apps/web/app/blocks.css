@@ -97,3 +97,66 @@
   background: var(--accent);
   color: white;
 }
+.editor .noteFooter {
+  position: sticky;
+  bottom: -1px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: var(--bg);
+  padding: 10px 0 2px;
+  border-top: 1px solid var(--line);
+  box-shadow: 0 -8px 12px var(--bg);
+}
+.noteFooter .saveBar {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--muted);
+  font-size: 13px;
+  flex: 1;
+  flex-wrap: wrap;
+}
+.noteFooter .saveBar:before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 100%;
+  background: var(--muted);
+}
+.noteFooter [data-status="saved"]:before {
+  background: #169565;
+}
+.noteFooter [data-status="pending"]:before,
+.noteFooter [data-status="saving"]:before {
+  background: #9383ed;
+}
+.noteFooter [data-status="error"]:before,
+.noteFooter [data-status="conflict"]:before,
+.noteFooter [data-status="invalid"]:before {
+  background: #d68832;
+}
+.noteFooter .saveBar button {
+  font-weight: 600;
+  text-decoration: underline;
+  padding: 3px 0;
+}
+.editor .noteFooter > .primary {
+  width: auto;
+  min-width: 108px;
+  position: static;
+}
+.editor:has(.blocks) {
+  scroll-padding-bottom: 80px;
+}
+.editor .discard {
+  z-index: 3;
+}
+@media (max-width: 600px) {
+  .editor .noteFooter > .primary {
+    min-width: auto;
+  }
+  .noteFooter .saveBar {
+    font-size: 12px;
+  }
+}

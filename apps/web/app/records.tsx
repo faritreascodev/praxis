@@ -1,3 +1,4 @@
+import { useNoteSave } from "./use-note-save";
 import { Blocks } from "./blocks";
 import { useEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
@@ -20,6 +21,7 @@ export const accounts = [
   "Patrimonio",
 ];
 export function EditorModal({
+  finish,
   explore,
   editor,
   data,
@@ -29,6 +31,7 @@ export function EditorModal({
   error,
   project,
 }: {
+  finish: (note?: Note, refresh?: boolean) => void;
   explore: (id: string) => void;
   editor: Editor;
   data: Data;
@@ -39,23 +42,20 @@ export function EditorModal({
   project?: string;
 }) {
   const { item, kind } = editor;
-  const [dirty, markDirty] = useState(false);
-  const [discard, askDiscard] = useState(false);
-  function dismiss() {
-    if (busy) return;
-    if (kind === "notes" && dirty) askDiscard(true);
-    else close();
-  }
-  useEffect(() => {
-    if (!dirty || kind !== "notes") return;
-    function warn(e: BeforeUnloadEvent) {
-      e.preventDefault();
-      e.returnValue = true;
-    }
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [dirty, kind]);
   const ref = useRef<HTMLDialogElement>(null);
+  const save = useNoteSave(
+    kind === "notes",
+    editor.kind === "notes" ? editor.item : undefined,
+    ref,
+    finish,
+  );
+  const { discard, status } = save;
+  function dismiss() {
+    if (!busy) {
+      if (kind === "notes") save.dismiss();
+      else close();
+    }
+  }
   useEffect(() => {
     ref.current?.showModal();
     ref.current?.querySelector("input")?.focus();
@@ -68,12 +68,12 @@ export function EditorModal({
       ref={ref}
       onCancel={(e) => {
         e.preventDefault();
-        if (discard) askDiscard(false);
+        if (discard) save.resume();
         else dismiss();
       }}
     >
       <form
-        onChange={() => markDirty(true)}
+        onChange={save.changed}
         onKeyDown={(e) => {
           if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s") {
             e.preventDefault();
@@ -82,24 +82,14 @@ export function EditorModal({
         }}
         onSubmit={(e) => {
           e.preventDefault();
+          if (kind === "notes") {
+            void save.flush(true);
+            return;
+          }
           const values = new FormData(e.currentTarget);
           const fields = Object.fromEntries(values);
           const base = { ...fields, project: fields.project || null };
-          if (kind === "notes")
-            submit(
-              kind,
-              {
-                ...base,
-                ...(editor.kind === "notes" && editor.item
-                  ? { revision: editor.item.revision }
-                  : {}),
-                blocks: JSON.parse(String(fields.blocks)),
-                pinned: values.has("pinned"),
-                links: values.getAll("links"),
-              },
-              item?.id,
-            );
-          else if (kind === "events") submit(kind, base, item?.id);
+          if (kind === "events") submit(kind, base, item?.id);
           else
             submit(kind, {
               ...base,
@@ -121,12 +111,12 @@ export function EditorModal({
         </div>
         {discard && (
           <div role="alert" className="discard">
-            <b>¿Descartar los cambios de la nota?</b>
+            <b>¿Descartar los cambios sin guardar?</b>
             <div className="line">
-              <button type="button" autoFocus onClick={() => askDiscard(false)}>
+              <button type="button" autoFocus onClick={save.resume}>
                 Seguir editando
               </button>
-              <button type="button" onClick={close}>
+              <button type="button" onClick={save.drop}>
                 Descartar
               </button>
             </div>
@@ -159,7 +149,11 @@ export function EditorModal({
         </label>
         {editor.kind === "notes" ? (
           <>
-            <Blocks note={editor.item} changed={() => markDirty(true)} />
+            <Blocks
+              note={editor.item}
+              read={save.blocks}
+              changed={save.changed}
+            />
             <div className="pair">
               <label>
                 Cuaderno
@@ -294,9 +288,38 @@ export function EditorModal({
             ))}
           </select>
         </label>
-        <button className="primary" disabled={busy}>
-          {busy ? "Guardando…" : "Guardar"}
-        </button>
+        <div className={kind === "notes" ? "noteFooter" : undefined}>
+          {kind === "notes" && (
+            <div className="saveBar" role="status" data-status={status}>
+              {status === "clean" &&
+                (item ? "Versión " + save.revision : "Autoguardado activo")}
+              {status === "pending" && "Cambios pendientes"}
+              {status === "saving" && "Guardando…"}
+              {status === "saved" && "Guardado · Versión " + save.revision}
+              {(status === "error" || status === "invalid") && save.message}
+              {status === "error" && (
+                <button type="button" onClick={() => save.flush()}>
+                  Reintentar
+                </button>
+              )}
+              {status === "conflict" && (
+                <>
+                  Otra pestaña guardó una versión más reciente. Tus cambios
+                  siguen aquí.
+                  <button type="button" onClick={save.copy}>
+                    Guardar como copia
+                  </button>
+                </>
+              )}
+            </div>
+          )}
+          <button
+            className="primary"
+            disabled={busy || status === "conflict" || discard}
+          >
+            {busy ? "Guardando…" : status === "saved" ? "Listo" : "Guardar"}
+          </button>
+        </div>
       </form>
     </dialog>
   );

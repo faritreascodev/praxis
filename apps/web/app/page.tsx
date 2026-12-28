@@ -507,6 +507,31 @@ export default function Page() {
       )}
       {record && (
         <EditorModal
+          finish={(note, refresh) => {
+            setRecord(null);
+            if (refresh) {
+              void run();
+              return;
+            }
+            if (note) {
+              set((prev) =>
+                prev
+                  ? {
+                      ...prev,
+                      notes: [
+                        note,
+                        ...prev.notes.filter((n) => n.id !== note.id),
+                      ].sort(
+                        (a, b) =>
+                          Number(b.pinned) - Number(a.pinned) ||
+                          Date.parse(b.updated) - Date.parse(a.updated),
+                      ),
+                    }
+                  : prev,
+              );
+              if (!project) read(note.id);
+            }
+          }}
           explore={explore}
           project={project?.id}
           editor={record}

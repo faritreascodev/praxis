@@ -1,4 +1,10 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import {
+  useImperativeHandle,
+  type RefObject,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import {
   ArrowUp,
   ArrowDown,
@@ -26,15 +32,23 @@ type Row = ContentBlock & { key: string };
 const row = (b: ContentBlock): Row => ({ ...b, key: crypto.randomUUID() });
 export function Blocks({
   note,
+  read,
   changed,
 }: {
   note?: Note;
+  read: RefObject<() => ContentBlock[]>;
   changed: () => void;
 }) {
   const [rows, update] = useState<Row[]>(() =>
     (note?.blocks || [{ type: "text" as const, text: note?.body || "" }]).map(
       row,
     ),
+  );
+  useImperativeHandle(
+    read,
+    () => () =>
+      rows.map(({ type, text, checked }) => ({ type, text, checked })),
+    [rows],
   );
   function set(next: Row[]) {
     changed();
@@ -87,13 +101,7 @@ export function Blocks({
           {rows.length} / 200 · {size.toLocaleString("es")} caracteres
         </small>
       </div>
-      <input
-        type="hidden"
-        name="blocks"
-        value={JSON.stringify(
-          rows.map(({ type, text, checked }) => ({ type, text, checked })),
-        )}
-      />
+
       {rows.map((b, i) => (
         <div
           key={b.key}
