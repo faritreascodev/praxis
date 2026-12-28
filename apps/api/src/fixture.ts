@@ -18,4 +18,8 @@ await provision(db, {
   email: "versions@example.org",
   password: process.env.TEST_PASSWORD,
 });
+await provision(db, {
+  email: "positions@example.org",
+  password: process.env.TEST_PASSWORD,
+});
 app(db).listen(4111, "127.0.0.1");
