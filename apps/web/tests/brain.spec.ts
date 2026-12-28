@@ -14,7 +14,14 @@ test("bloques, búsqueda y relaciones persistentes", async ({
   const modal = p.getByRole("dialog");
   async function save(title: string) {
     await modal.getByLabel("Título").fill(title);
-    await modal.getByText("Guardar", { exact: true }).click();
+    await expect(modal.getByLabel("Título")).toHaveValue(title);
+    const saved = p.waitForResponse(
+      (r) =>
+        r.request().method() === "POST" &&
+        /api\/v1\/(notes|events)$/.test(r.url()),
+    );
+    await modal.getByRole("button", { name: "Guardar", exact: true }).click();
+    expect((await saved).status()).toBe(201);
     await expect(modal).toHaveCount(0);
     await expect(p.locator("[aria-busy=true]")).toHaveCount(0);
   }
@@ -33,6 +40,8 @@ test("bloques, búsqueda y relaciones persistentes", async ({
   await p.getByText("Editar", { exact: true }).click();
   await expect(modal.getByLabel("Tipo de bloque 1")).toHaveValue("heading");
   await modal.getByLabel("Eliminar bloque 2").click();
+  await p.keyboard.press("Escape");
+  await modal.getByText("Seguir editando").click();
   await modal.getByText("Deshacer").click();
   await modal.getByLabel("Contenido 2").press("Control+s");
   await expect(modal).toHaveCount(0);
