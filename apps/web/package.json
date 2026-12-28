@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "dev": "next dev -p 3100",
-    "build": "next build --webpack",
+    "build": "next build --webpack && node scripts/build-sw.mjs",
     "start": "next start -p 3100",
     "check": "tsc --noEmit"
   },
@@ -14,6 +14,7 @@
     "@types/react-dom": "latest",
     "cytoscape": "^3.35.1",
     "geist": "latest",
+    "idb": "^8.0.4",
     "lucide-react": "latest",
     "next": "latest",
     "react": "latest",
@@ -22,6 +23,9 @@
     "typescript": "latest"
   },
   "devDependencies": {
-    "@playwright/test": "^1.66.1"
+    "@axe-core/playwright": "^4.14.1",
+    "@playwright/test": "^1.66.1",
+    "sharp": "^0.35.6",
+    "tsx": "^4.23.16"
   }
 }
