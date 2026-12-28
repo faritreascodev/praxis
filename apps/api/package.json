@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "dev": "tsx src/main.ts",
+    "start": "tsx src/main.ts",
     "check": "tsc --noEmit",
     "test": "tsx --test src/test.ts src/life.test.ts",
     "setup": "tsx src/setup.ts"

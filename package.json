@@ -3,6 +3,7 @@
   "packageManager": "pnpm@12.4.2",
   "scripts": {
     "dev": "pnpm -r --parallel dev",
+    "start": "pnpm --filter web build && pnpm -r --parallel start",
     "check": "oxlint apps/api/src apps/web/app && pnpm -r check && prettier --check apps",
     "test": "pnpm --filter api test && pnpm --filter web test:unit"
   },
