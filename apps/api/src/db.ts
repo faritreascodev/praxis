@@ -19,7 +19,7 @@ export async function connect(url = process.env.DATABASE_URL, path = ".data") {
     return result.rows as T[];
   }
   await query("create table if not exists migrations(version int primary key)");
-  for (const version of [1, 2]) {
+  for (const version of [1, 2, 3]) {
     if (
       (
         await query("select version from migrations where version=$1", [
