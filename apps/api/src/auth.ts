@@ -54,13 +54,20 @@ export function auth({ query }: DB) {
   router.use(async (req, res, next) => {
     const token = digest(String(req.cookies.sid || ""));
     const [session] = await query(
-      "select space from sessions where token=$1 and expires>now()",
+      "select uid,space,expires from sessions where token=$1 and expires>now()",
       [token],
     );
     if (!session) {
       res.sendStatus(401);
       return;
     }
+    const owner = session.uid + "@" + session.space;
+    if (req.get("X-Praxis-Owner") && req.get("X-Praxis-Owner") !== owner) {
+      res.sendStatus(401);
+      return;
+    }
+    res.locals.owner = owner;
+    res.locals.expires = session.expires;
     res.locals.space = session.space;
     next();
   });
