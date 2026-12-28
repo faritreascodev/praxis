@@ -1,3 +1,4 @@
+import { Installation } from "./installation";
 import {
   Plus,
   Folder,
@@ -57,6 +58,7 @@ export function Navigation({
         </button>
       ))}
       <footer>
+        {process.env.NODE_ENV === "production" && <Installation />}
         <button
           onClick={() => {
             localStorage.theme = dark ? "light" : "dark";
