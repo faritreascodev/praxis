@@ -12,6 +12,7 @@
     "@types/node": "latest",
     "@types/react": "latest",
     "@types/react-dom": "latest",
+    "cytoscape": "^3.35.1",
     "geist": "latest",
     "lucide-react": "latest",
     "next": "latest",
