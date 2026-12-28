@@ -6,6 +6,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Download,
+  FileUp,
   Landmark,
   Plus,
   Repeat2,
@@ -19,6 +20,7 @@ import { addDays, parse, periodName, periodOf, show } from "./dates";
 import { download, toCsv } from "./csv";
 import { fold } from "./network";
 import { Ledger, money } from "./ledger";
+import { StatementImport } from "./statement-import";
 import {
   accountKinds,
   balances,
@@ -385,6 +387,7 @@ export function Money({
   selected,
   explore,
   post,
+  refresh,
 }: {
   data: Data;
   tab: MoneyTab;
@@ -397,11 +400,13 @@ export function Money({
   selected: string;
   explore: (id: string) => void;
   post: () => void;
+  refresh: () => void;
 }) {
   const now = today(),
     current = now.slice(0, 7);
   const [month, move] = useState(current),
-    [filter, narrow] = useState<Record<string, string>>({});
+    [filter, narrow] = useState<Record<string, string>>({}),
+    [reading, open] = useState<string | null>(null);
   const total = balances(data, now);
   const account = (id: string | null) =>
     data.accounts.find((a) => a.id === id)?.title ?? "Cuenta";
@@ -593,7 +598,13 @@ export function Money({
     );
     return (
       <>
-        {picker}
+        <div className="line heading">
+          {picker}
+          <button onClick={() => open("")}>
+            <FileUp />
+            Importar extracto
+          </button>
+        </div>
         <div className="filters">
           <input
             type="search"
@@ -789,6 +800,9 @@ export function Money({
             >
               Movimientos
             </button>
+            {a.state === "active" && (
+              <button onClick={() => open(a.id)}>Importar extracto</button>
+            )}
             {a.state === "active" && data.accounts.length > 1 && (
               <button
                 onClick={() =>
@@ -957,6 +971,14 @@ export function Money({
         ))}
       </div>
       {content[tab]()}
+      {reading !== null && (
+        <StatementImport
+          data={data}
+          initial={reading}
+          close={() => open(null)}
+          done={refresh}
+        />
+      )}
     </>
   );
 }

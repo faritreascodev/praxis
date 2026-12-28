@@ -89,7 +89,47 @@ test("sueldo recurrente, gastos, confirmación, presupuesto y ahorro", async ({
 
   await tab("Movimientos");
   await expect(p.locator(".moneyRow")).toHaveCount(5);
-  await p.getByLabel("Filtrar movimientos").fill("merc");
+  // The statement brings the market already noted, a known payday and new expenses.
+  const [y, m, d] = today.split("-");
+  const day = d + "/" + m + "/" + y;
+  await p.getByRole("button", { name: "Importar extracto" }).click();
+  await dialog.locator("input[type=file]").setInputFiles({
+    name: "extracto.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from(
+      [
+        "Banco de prueba;;;;",
+        "Cuenta;000;;;",
+        "Fecha;Descripción;Documento;Monto;Saldo",
+        day + ";COMPRA MERCADO;11;-16,75;900,00",
+        day + ";UBER TRIP 552;12;-4,10;895,90",
+        day + ";UBER TRIP 981;13;-2,00;893,90",
+        "Total;;;;",
+      ].join("\r\n"),
+      "latin1",
+    ),
+  });
+  await expect(
+    dialog.getByText("Para importar: 2 · Ya anotados: 1 · Filas"),
+  ).toBeVisible();
+  await expect(dialog.getByLabel(/Clasificar UBER TRIP 552/)).toHaveValue(/.+/);
+  await dialog
+    .getByLabel(/Clasificar UBER TRIP 552/)
+    .selectOption({ label: "Ocio" });
+  await expect(
+    dialog.getByLabel(/Clasificar UBER TRIP 981/).locator("option:checked"),
+  ).toHaveText("Ocio");
+  await dialog.getByRole("button", { name: "Importar 2 en Banco" }).click();
+  await expect(dialog.getByText(/2 movimientos importados/)).toBeVisible();
+  await dialog.getByRole("button", { name: "Listo" }).click();
+  await idle();
+  await expect(p.locator(".moneyRow")).toHaveCount(7);
+  await tab("Cuentas y metas");
+  await expect(p.locator(".goal").filter({ hasText: "Banco" })).toContainText(
+    "893,90",
+  );
+  await tab("Movimientos");
+  await p.getByLabel("Filtrar movimientos").fill("mercado");
   await expect(p.locator(".moneyRow")).toHaveCount(1);
   await p.locator(".moneyRow").click();
   await dialog.getByRole("button", { name: "Eliminar" }).click();
@@ -100,7 +140,7 @@ test("sueldo recurrente, gastos, confirmación, presupuesto y ahorro", async ({
   const data = (await (
     await p.request.get("/api/v1/workspace")
   ).json()) as Data;
-  expect(data.movements).toHaveLength(5);
+  expect(data.movements).toHaveLength(7);
   expect(data.movements.filter((m) => m.plan)).toHaveLength(2);
 
   const problems: unknown[] = [];
@@ -119,9 +159,22 @@ test("sueldo recurrente, gastos, confirmación, presupuesto y ahorro", async ({
       "Presupuesto",
       "Libro",
       "formulario",
+      "extracto",
     ]) {
       if (name === "formulario") await p.keyboard.press("a");
-      else await tab(name);
+      else if (name === "extracto") {
+        await dialog.getByLabel("Cerrar").click();
+        await tab("Movimientos");
+        await p.getByRole("button", { name: "Importar extracto" }).click();
+        await dialog.locator("input[type=file]").setInputFiles({
+          name: "extracto.csv",
+          mimeType: "text/csv",
+          buffer: Buffer.from(
+            "Fecha,Concepto,Valor\n" + today + ",Panadería del barrio,-1.50\n",
+          ),
+        });
+        await expect(dialog.getByText(/Para importar: 1/)).toBeVisible();
+      } else await tab(name);
       await p.evaluate(() =>
         Promise.all(document.getAnimations().map((a) => a.finished)),
       );

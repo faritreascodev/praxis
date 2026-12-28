@@ -418,6 +418,14 @@ export default function Page() {
         run: () => note({ kind: "plans" }),
       },
       {
+        label: "Importar extracto del banco",
+        group: "Ir a",
+        run: () => {
+          turn("movements");
+          select("money");
+        },
+      },
+      {
         label: names.journal,
         group: "Crear",
         run: () => launch({ kind: "journal" }),
@@ -705,6 +713,7 @@ export default function Page() {
               selected={entry}
               explore={explore}
               post={() => launch({ kind: "journal" })}
+              refresh={() => void run()}
               settle={(p, day, cents, skip) =>
                 void run(() =>
                   api(
