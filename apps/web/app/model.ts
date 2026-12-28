@@ -1,4 +1,20 @@
 import { workspace, mutate, logout } from "./offline/client";
+// PUT replaces the record, so every editable field travels with each change.
+export function taskBody(t: Task) {
+  return {
+    title: t.title,
+    detail: t.detail ?? "",
+    day: t.day,
+    due: t.due ?? null,
+    state: t.state,
+    project: t.project,
+    goal: t.goal ?? null,
+    note: t.note ?? null,
+    priority: t.priority ?? 0,
+    repeat: t.repeat ?? null,
+    checks: t.checks ?? [],
+  };
+}
 export const states = {
   inbox: "Bandeja",
   todo: "Por hacer",
@@ -6,7 +22,15 @@ export const states = {
   done: "Hecho",
 };
 export type State = keyof typeof states;
+export type Repeat = "daily" | "weekdays" | "weekly" | "monthly";
+export type Check = { text: string; done: boolean };
 export type Task = {
+  detail?: string;
+  due?: string | null;
+  goal?: string | null;
+  repeat?: Repeat | null;
+  checks?: Check[];
+  completed?: string | null;
   id?: string;
   revision?: number;
   note?: string | null;
@@ -31,6 +55,9 @@ export type Block = RecordBase & {
   day: string;
   starts: string;
   ends: string;
+  detail?: string;
+  repeat?: Repeat | null;
+  until?: string | null;
 };
 export type Entry = RecordBase & {
   day: string;
@@ -38,7 +65,94 @@ export type Entry = RecordBase & {
   credit: string;
   cents: number;
 };
+type Item = { id: string; revision?: number; title: string };
+export type Project = {
+  id: string;
+  name: string;
+  revision?: number;
+  detail?: string;
+  goal?: string | null;
+  due?: string | null;
+  state?: "active" | "paused" | "done";
+};
+export type Result = {
+  title: string;
+  unit: string;
+  start: number;
+  current: number;
+  target: number;
+  weight: number;
+};
+export type Goal = Item & {
+  why: string;
+  area: string;
+  year: number;
+  starts: string | null;
+  due: string | null;
+  state: "active" | "paused" | "done" | "dropped";
+  priority: number;
+  results: Result[];
+};
+export type Course = Item & {
+  author: string;
+  platform: string;
+  url: string;
+  kind: string;
+  ownership: "wishlist" | "owned";
+  state: "pending" | "planned" | "doing" | "paused" | "done" | "dropped";
+  progress: number | null;
+  priority: number;
+  goal: string | null;
+  detail: string;
+};
+export type Skill = Item & { area: string; detail: string };
+export type Evidence = Item & {
+  skill: string;
+  course: string | null;
+  day: string;
+  level: number;
+  autonomy: string;
+  url: string;
+  detail: string;
+};
+export type TimeEntry = Item & {
+  starts: string;
+  ends: string | null;
+  kind: string;
+  autonomy: string | null;
+  project: string | null;
+  task: string | null;
+  goal: string | null;
+  course: string | null;
+  skill: string | null;
+  detail: string;
+};
+export type Habit = Item & {
+  area: string;
+  detail: string;
+  per_week: number;
+  state: "active" | "paused";
+  days: string[];
+};
+export type Review = {
+  id: string;
+  revision?: number;
+  kind: import("./dates").Period;
+  day: string;
+  wins: string;
+  lessons: string;
+  obstacles: string;
+  changes: string;
+  next: string;
+};
 export type Data = {
+  goals: Goal[];
+  courses: Course[];
+  skills: Skill[];
+  evidence: Evidence[];
+  time_entries: TimeEntry[];
+  habits: Habit[];
+  reviews: Review[];
   owner: string;
   expires: string;
   connections: import("./network").Relation[];
@@ -46,7 +160,7 @@ export type Data = {
   events: Block[];
   journal: Entry[];
   tasks: Task[];
-  projects: { id: string; name: string }[];
+  projects: Project[];
 };
 export function today() {
   const d = new Date();
@@ -80,9 +194,13 @@ export async function api(
       response.status === 401
         ? "Acceso denegado. Revisa tus datos o inicia sesión de nuevo."
         : response.status === 409
-          ? path === "projects"
-            ? "Ya existe ese proyecto."
-            : "Este registro cambió en otra pestaña. Actualiza antes de editar."
+          ? path.startsWith("projects")
+            ? "Ya existe un proyecto con ese nombre o el registro cambió en otra pestaña."
+            : path.startsWith("time_entries")
+              ? "Ese intervalo se cruza con otro registro de tiempo."
+              : path === "reviews"
+                ? "Ya existe una revisión de ese período."
+                : "Este registro cambió en otra pestaña. Actualiza antes de editar."
           : "No se pudo realizar la operación. Revisa los datos y la conexión.",
     );
   if (response.status !== 204) return response.json();

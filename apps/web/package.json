@@ -6,7 +6,7 @@
     "dev": "next dev -p 3100",
     "build": "next build --webpack && node scripts/build-sw.mjs",
     "start": "next start -p 3100",
-    "test:unit": "tsx --test unit/offline.test.ts",
+    "test:unit": "tsx --test unit/offline.test.ts unit/life.test.ts",
     "check": "tsc --noEmit"
   },
   "dependencies": {
