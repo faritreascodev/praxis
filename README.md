@@ -15,7 +15,18 @@ Espacio personal en español para conectar ideas, trabajo, tiempo y contabilidad
 - **B** u **8** abre la búsqueda avanzada. Combina texto, #etiquetas, proyecto, fechas y tipo. Si eliges Nota puedes acotar por cuaderno o fijadas. Si eliges Tarea puedes filtrar por estado. Busca por ejemplo `"movilidad urbana" OR transporte -borrador`. Usa el botón Grafo del resultado para abrir su entorno.
 - **N** abre el editor. Escribe `/` en un bloque vacío y elige con ↑, ↓ y Enter. Se admiten texto Markdown, encabezados, listas, pendientes, citas y código. Usa Shift + Enter para insertar, Alt + ↑ o ↓ para mover, Ctrl/Cmd + S para guardar. Los pendientes del documento no crean tareas automáticamente.
 
-Los vínculos quedan en PostgreSQL. La distribución visual del grafo es temporal. Se protege el cierre accidental del editor pero no hay autoguardado ni recuperación de versiones. [Decisiones y rendimiento](docs/adr/003-second-brain.md).
+## Guardado e historial
+
+El editor guarda notas con título y cuaderno después de 1,2 segundos de pausa. Puedes seguir escribiendo durante el envío. Espera **Guardado** antes de salir del navegador. Si se corta la conexión, **Reintentar** vuelve a enviar la misma operación sin duplicarla. Si otra pestaña guardó primero, elige **Guardar como copia** para conservar los dos textos.
+
+Abre **Notas → Historial**, selecciona una versión y revisa el contenido. Al confirmar **Restaurar** se crea una nueva revisión. Las versiones anteriores se conservan. La versión 1 de las notas que ya existían corresponde al momento de la migración.
+
+![Vista previa y restauración de una nota de prueba](docs/product/versions.png)
+
+El grafo guarda las posiciones al soltar cada nodo. **Redistribuir** afecta solo a los elementos visibles. Puedes deshacer la última redistribución mientras el lienzo siga abierto y antes de volver a mover nodos. El zoom y el encuadre se adaptan a la pantalla.
+
+[Diseño del historial y la persistencia](docs/adr/004-revisions-and-layout.md) · [Diseño del grafo](docs/adr/003-second-brain.md)
+
 
 
 ## De una idea a una tarea
@@ -45,7 +56,7 @@ Con Node 24 LTS, pnpm 12.4.2 y PowerShell, desde la raíz ejecutar
 .\infrastructure\scripts\start.ps1
 ```
 
-En el primer arranque indica tu correo y contraseña de 12 a 128 caracteres. Abre http://localhost:3100 usando ese nombre de host exacto. Para detener usa Ctrl+C. Repite el comando para volver. El script usa PGlite en apps/api/.data y deja allí un marcador de configuración. Una sola instancia. Con la aplicación detenida copia toda esa carpeta a un destino privado para conservar una copia. La descarga JSON incluye los cinco módulos y no sirve como copia de las credenciales.
+En el primer arranque indica tu correo y contraseña de 12 a 128 caracteres. Abre http://localhost:3100 usando ese nombre de host exacto. Para detener usa Ctrl+C. Repite el comando para volver. El script usa PGlite en apps/api/.data y deja allí un marcador de configuración. Una sola instancia. Con la aplicación detenida copia toda esa carpeta a un destino privado para conservar una copia. La descarga JSON contiene el estado actual de los cinco módulos. Para conservar también versiones, posiciones y cuentas usa una copia completa de la base.
 
 ## Otras plataformas
 Ejecuta pnpm install --frozen-lockfile. Con ADMIN_EMAIL y ADMIN_PASSWORD temporales en el entorno ejecuta pnpm --filter api run setup una vez antes de iniciar el servidor. Retira esas variables y ejecuta pnpm dev. La API escucha en 127.0.0.1 puerto 4100. Si defines DATABASE_URL en ambos procesos se usa PostgreSQL. Las migraciones se aplican al abrir la conexión.
@@ -73,6 +84,7 @@ docker compose exec -e ADMIN_EMAIL -e ADMIN_PASSWORD api pnpm --filter api run s
 ```
 
 En la última orden inyecta las dos variables de cuenta desde el entorno del operador y retíralas después. Publica únicamente web mediante un proxy TLS hacia 127.0.0.1:3100 en el host. Si Traefik está en la red Compose usa web:3100. API_INTERNAL se fija en compilación para los rewrites. HOST_API controla la escucha interna de Express. Comprueba docker compose ps y los health checks. Para detener sin borrar datos usa docker compose down. No publicar antes de verificar el despliegue y la recuperación.
+
 
 
 
