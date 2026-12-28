@@ -93,3 +93,7 @@
   color: var(--ink);
   background: var(--bg);
 }
+.slash button[aria-pressed="true"] {
+  background: var(--accent);
+  color: white;
+}

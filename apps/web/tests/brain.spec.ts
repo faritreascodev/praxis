@@ -32,7 +32,10 @@ test("bloques, búsqueda y relaciones persistentes", async ({
     .getByLabel("Contenido", { exact: true })
     .fill("Capa de dominio #modelado");
   await modal.getByText("Añadir bloque").click();
-  await modal.getByLabel("Tipo de bloque 2").selectOption("heading");
+  await modal.getByLabel("Contenido 2").fill("/");
+  await p.keyboard.press("ArrowDown");
+  await p.keyboard.press("Enter");
+  await expect(modal.getByLabel("Tipo de bloque 2")).toHaveValue("heading");
   await modal.getByLabel("Contenido 2").fill("Decisiones");
   await modal.getByLabel("Subir bloque 2").click();
   await save("Diseño de sistemas");

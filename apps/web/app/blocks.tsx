@@ -40,6 +40,8 @@ export function Blocks({
     changed();
     update(next);
   }
+  const [cursor, highlight] = useState(0);
+  const choices = Object.keys(types) as Row["type"][];
   const [removed, remember] = useState<{ block: Row; index: number }>();
   const root = useRef<HTMLDivElement>(null);
   function change(index: number, patch: Partial<ContentBlock>) {
@@ -175,9 +177,35 @@ export function Blocks({
                   ? "Escribe en Markdown o pulsa / para elegir un bloque…"
                   : types[b.type]
               }
-              onChange={(e) => change(i, { text: e.target.value })}
+              onChange={(e) => {
+                if (e.target.value === "/") highlight(0);
+                change(i, { text: e.target.value });
+              }}
               onKeyDown={(e) => {
                 if (e.nativeEvent.isComposing) return;
+                if (
+                  b.text === "/" &&
+                  !e.altKey &&
+                  !e.shiftKey &&
+                  ["ArrowUp", "ArrowDown", "Enter", "Escape"].includes(e.key)
+                ) {
+                  e.preventDefault();
+                  if (e.key === "Escape") {
+                    change(i, { text: "" });
+                    return;
+                  }
+                  if (e.key === "Enter") {
+                    change(i, { type: choices[cursor], text: "" });
+                    return;
+                  }
+                  highlight(
+                    (cursor +
+                      (e.key === "ArrowDown" ? 1 : -1) +
+                      choices.length) %
+                      choices.length,
+                  );
+                  return;
+                }
                 if (e.altKey && ["ArrowDown", "ArrowUp"].includes(e.key)) {
                   e.preventDefault();
                   move(i, i + (e.key === "ArrowDown" ? 1 : -1));
@@ -194,9 +222,10 @@ export function Blocks({
             />
           </div>
           {b.text === "/" && (
-            <div className="line slash">
+            <div className="line slash" aria-label="Tipos de bloque">
               {Object.entries(types).map(([k, v]) => (
                 <button
+                  aria-pressed={k === choices[cursor]}
                   key={k}
                   type="button"
                   onClick={() => {
