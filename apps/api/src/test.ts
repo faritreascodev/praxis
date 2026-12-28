@@ -102,7 +102,7 @@ test("persistencia, planificación, aislamiento y cierre", async () => {
     await bob
       .put(base + "notes/" + first)
       .set(origin)
-      .send({ ...n, project: null })
+      .send({ ...n, project: null, revision: 1 })
       .expect(404);
     const ev = {
       title: "Lectura",
@@ -183,7 +183,7 @@ test("persistencia, planificación, aislamiento y cierre", async () => {
     await alice
       .put(base + "notes/" + second)
       .set(origin)
-      .send(structured)
+      .send({ ...structured, revision: 1 })
       .expect(200);
     const saved = (await alice.get(base + "workspace")).body.notes.find(
       (x: { id: string }) => x.id === second,
@@ -193,7 +193,7 @@ test("persistencia, planificación, aislamiento y cierre", async () => {
     await alice
       .put(base + "notes/" + second)
       .set(origin)
-      .send({ ...n, blocks: [{ type: "invalid", text: "x" }] })
+      .send({ ...n, revision: 2, blocks: [{ type: "invalid", text: "x" }] })
       .expect(400);
     const pathEdge = base + "connections";
     const ids = [project, id, first, mine.events[0].id, mine.journal[0].id];
@@ -230,7 +230,7 @@ test("persistencia, planificación, aislamiento y cierre", async () => {
     await alice
       .put(base + "notes/" + second)
       .set(origin)
-      .send(n)
+      .send({ ...n, revision: 2 })
       .expect(200);
     assert.deepEqual(
       (await alice.get(base + "workspace")).body.notes[0].links,
@@ -248,6 +248,66 @@ test("persistencia, planificación, aislamiento y cierre", async () => {
       .send(planned)
       .expect(404);
     assert.equal((await bob.get(base + "workspace")).body.tasks.length, 0);
+    const url = base + "notes/" + second;
+    const history = url + "/versions";
+    const list = (await alice.get(history).expect(200)).body.items;
+    assert.deepEqual(
+      list.map((v: { revision: number }) => v.revision),
+      [3, 2, 1],
+    );
+    assert.equal(list[0].snapshot, undefined);
+    await bob.get(history).expect(404);
+    await bob.get(history + "/1").expect(404);
+    await bob
+      .post(history + "/1/restore")
+      .set(origin)
+      .send({ revision: 3 })
+      .expect(404);
+    await alice
+      .put(url)
+      .set(origin)
+      .send({ ...n, revision: 1 })
+      .expect(409);
+    await alice
+      .put(url)
+      .set(origin)
+      .send({ ...n, revision: 3, links: [crypto.randomUUID()] })
+      .expect(404);
+    const replay = { revision: 3, requestId: crypto.randomUUID() };
+    for (let i = 0; i < 2; i++) {
+      const restored = (
+        await alice
+          .post(history + "/1/restore")
+          .set(origin)
+          .send(replay)
+          .expect(200)
+      ).body;
+      assert.equal(restored.revision, 4);
+      assert.deepEqual(restored.links, [first]);
+    }
+    assert.deepEqual(
+      (await alice.get(history + "/2")).body.blocks,
+      structured.blocks,
+    );
+    assert.equal((await alice.get(history + "?before=4")).body.items.length, 3);
+    await alice
+      .post(history + "/3/restore")
+      .set(origin)
+      .send({ revision: 3 })
+      .expect(409);
+    const createPayload = { ...n, requestId: crypto.randomUUID() };
+    const once = await alice
+      .post(base + "notes")
+      .set(origin)
+      .send(createPayload)
+      .expect(201);
+    const twice = await alice
+      .post(base + "notes")
+      .set(origin)
+      .send(createPayload)
+      .expect(201);
+    assert.equal(once.body.id, twice.body.id);
+
     await alice
       .post(base + "logout")
       .set(origin)
