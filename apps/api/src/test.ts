@@ -146,6 +146,33 @@ test("persistencia, planificación, aislamiento y cierre", async () => {
     );
     assert.equal(mine.events[0].starts, ev.starts);
     assert.equal(mine.journal[0].cents, 500);
+    const search = base + "search";
+    const hits = await alice
+      .get(search)
+      .query({ q: "contenido", notebook: "Ideas", project })
+      .expect(200);
+    assert.equal(hits.body.items.length, 2);
+    assert.equal(
+      (await bob.get(search).query({ q: "contenido" })).body.items.length,
+      0,
+    );
+    assert.equal(
+      (
+        await alice
+          .get(search)
+          .query({ q: "LECTÚRA", from: ev.day, to: ev.day, kind: "events" })
+      ).body.items[0].id,
+      mine.events[0].id,
+    );
+    assert.equal(
+      (await alice.get(search).query({ q: "estudio", state: "doing" })).body
+        .items[0].id,
+      id,
+    );
+    await alice
+      .get(search)
+      .query({ from: "2027-04-30", to: ev.day })
+      .expect(400);
     const pathEdge = base + "connections";
     const ids = [project, id, first, mine.events[0].id, mine.journal[0].id];
     const pair = { source: first, target: id, label: "Fuente" };
