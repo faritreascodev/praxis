@@ -4,7 +4,7 @@
   "scripts": {
     "dev": "pnpm -r --parallel dev",
     "check": "oxlint apps/api/src apps/web/app && pnpm -r check && prettier --check apps",
-    "test": "pnpm --filter api test"
+    "test": "pnpm --filter api test && pnpm --filter web test:unit"
   },
   "devDependencies": {
     "oxlint": "^1.99.0",
