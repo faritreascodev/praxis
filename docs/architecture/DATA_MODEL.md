@@ -54,3 +54,28 @@ erDiagram
 ```
 
 note_versions se identifica por espacio, nota y revisión. La clave única de espacio y request_id permite reintentos. graph_positions se identifica por espacio y recurso. Ambas claves foráneas compuestas impiden cruzar espacios. Ver [ADR 004](../adr/004-revisions-and-layout.md).
+
+## Migraciones 008–012
+
+```mermaid
+erDiagram
+ goals o|--o{ projects : orienta
+ goals o|--o{ tasks : orienta
+ goals o|--o{ courses : orienta
+ skills ||--o{ evidence : demuestra
+ courses o|--o{ evidence : origina
+ tasks o|--o{ time_entries : ocupa
+ courses o|--o{ time_entries : ocupa
+ skills o|--o{ time_entries : ejercita
+ habits ||--o{ habit_entries : marca
+ spaces ||--o{ reviews : resume
+ spaces ||--o{ trash : aparta
+```
+
+- 008 añade revisión e identificador de operación a tareas y eventos, y el de creación también a proyectos y asientos.
+- 009 crea goals, amplía tareas, proyectos y eventos y define la recurrencia de tareas.
+- 010 crea courses, skills, evidence, time_entries, habits, habit_entries y reviews.
+- 011 incorpora objetivos, recursos y competencias al grafo y a la búsqueda.
+- 012 crea trash y las funciones que apartan, recuperan e importan en una transacción.
+
+Los resultados clave y los pasos de una tarea son listas JSONB acotadas porque se editan siempre con su registro. Hay una revisión por tipo y período. Ver [ADR 005](../adr/005-registry-recurrence-and-trash.md).

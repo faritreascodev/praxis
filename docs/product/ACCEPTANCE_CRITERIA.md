@@ -2,7 +2,7 @@
 1. Sin cookie la lectura devuelve 401. Con origen distinto la escritura devuelve 403. Tras logout la sesión queda revocada.
 2. Enter crea una sola tarea. Título vacío falla y una cuenta distinta recibe 404 al editar.
 3. La fecha local determina Mi día. Cambiar el estado en una vista conserva proyecto y fecha en la otra tras reiniciar. El selector debe permitir cambiar de columna sin arrastrar.
-4. Pendiente. Completar un curso no altera la evaluación hasta registrar evidencia y revisión.
+4. Completar un curso no altera la evaluación de una competencia. Solo cambia al registrar una evidencia con fecha, nivel y autonomía.
 
 ## Second Brain
 - Un usuario crea una conexión entre dos módulos. Tras volver a entrar puede recorrerla en ambos sentidos. Desvincular no borra los registros. Otra cuenta no puede leer ni alterar ese enlace.
@@ -16,3 +16,15 @@
 - La vista previa carga el contenido seleccionado. Restaurar la versión 1 desde la 2 genera la 3 y conserva la 2. Una edición concurrente no sobrescribe el contenido más reciente.
 - El historial funciona en 390 px de ancho. Las ediciones incompatibles pueden guardarse como copia.
 - Tras arrastrar un nodo se escribe solo ese recurso. Recargar conserva las coordenadas y no provoca una nueva escritura. Se puede deshacer la última redistribución.
+
+## Vida y trabajo
+
+- El avance de un objetivo pondera sus resultados clave, admite metas descendentes y queda entre 0 y 100.
+- Completar una tarea recurrente deja una hecha y una nueva abierta con los pasos sin marcar. Repetir la petición no crea otra.
+- Dos sesiones de tiempo no se solapan. Iniciar un segundo temporizador se rechaza.
+- Marcar dos veces el mismo día de un hábito conserva una marca.
+- Eliminar permite deshacer. Recuperar desde la papelera repone las relaciones cuyos extremos existen. Otra cuenta no ve ni recupera esos elementos.
+- Exportar e importar en una cuenta vacía reproduce registros, versiones y posiciones. Repetir añade 0. Una copia inválida no guarda nada.
+- La importación CSV muestra una vista previa, señala filas inválidas y omite duplicados.
+- Sin conexión se puede crear un hábito y marcarlo. Al volver la red se sincroniza una sola vez.
+- Las vistas principales superan las comprobaciones automáticas WCAG A y AA en claro y oscuro y no se desbordan a 390 px.

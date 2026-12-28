@@ -1,5 +1,5 @@
 openapi: 3.1.0
-info: { title: PRAXIS, version: 0.3.0 }
+info: { title: PRAXIS, version: 0.4.0 }
 servers: [{ url: /api/v1 }]
 security: [{ session: [] }]
 paths:
@@ -26,24 +26,10 @@ paths:
   /workspace:
     get:
       responses:
-        "200":
-          {
-            description: Espacio con tareas,
-            proyectos,
-            notas,
-            eventos y diario,
-          }
+        "200": { description: Espacio completo con todos los módulos }
   /projects:
     post:
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [name]
-              properties:
-                name: { type: string, minLength: 1, maxLength: 80 }
+      requestBody: { $ref: "#/components/requestBodies/Project" }
       responses:
         "201": { description: Proyecto creado }
   /tasks:
@@ -63,6 +49,23 @@ paths:
       requestBody: { $ref: "#/components/requestBodies/Task" }
       responses:
         "200": { description: Tarea actualizada }
+    delete:
+      summary: Mover a la papelera
+      parameters:
+        - {
+            name: id,
+            in: path,
+            required: true,
+            schema: { type: string, format: uuid },
+          }
+        - { $ref: "#/components/parameters/Revision" }
+      responses:
+        "204":
+          {
+            description: "En la papelera, o ya retirado si se envió la revisión",
+          }
+        "404": { description: Registro no disponible }
+        "409": { description: Revisión desactualizada }
   /notes:
     post:
       requestBody: { $ref: "#/components/requestBodies/Note" }
@@ -81,6 +84,23 @@ paths:
       responses:
         "200": { description: Nota con revisión confirmada }
         "409": { description: Revisión desactualizada }
+    delete:
+      summary: Mover a la papelera
+      parameters:
+        - {
+            name: id,
+            in: path,
+            required: true,
+            schema: { type: string, format: uuid },
+          }
+        - { $ref: "#/components/parameters/Revision" }
+      responses:
+        "204":
+          {
+            description: "En la papelera, o ya retirado si se envió la revisión",
+          }
+        "404": { description: Registro no disponible }
+        "409": { description: Revisión desactualizada }
   /events:
     post:
       requestBody: { $ref: "#/components/requestBodies/Event" }
@@ -98,6 +118,23 @@ paths:
       requestBody: { $ref: "#/components/requestBodies/Event" }
       responses:
         "200": { description: Registro guardado }
+    delete:
+      summary: Mover a la papelera
+      parameters:
+        - {
+            name: id,
+            in: path,
+            required: true,
+            schema: { type: string, format: uuid },
+          }
+        - { $ref: "#/components/parameters/Revision" }
+      responses:
+        "204":
+          {
+            description: "En la papelera, o ya retirado si se envió la revisión",
+          }
+        "404": { description: Registro no disponible }
+        "409": { description: Revisión desactualizada }
   /journal:
     post:
       requestBody: { $ref: "#/components/requestBodies/Entry" }
@@ -149,7 +186,20 @@ paths:
         - {
             in: query,
             name: kind,
-            schema: { enum: [notes, tasks, events, journal, projects] },
+            schema:
+              {
+                enum:
+                  [
+                    notes,
+                    tasks,
+                    events,
+                    journal,
+                    projects,
+                    goals,
+                    courses,
+                    skills,
+                  ],
+              },
           }
         - { in: query, name: project, schema: { type: string, format: uuid } }
         - { in: query, name: from, schema: { type: string, format: date } }
@@ -275,7 +325,496 @@ paths:
         "204": { description: Lote guardado sin modificar los demás recursos }
         "400": { description: Coordenada no válida o identificador duplicado }
         "404": { description: Recurso no disponible }
+  /goals:
+    post:
+      parameters:
+        - { $ref: "#/components/parameters/ResourceId" }
+        - { $ref: "#/components/parameters/OperationId" }
+        - { $ref: "#/components/parameters/Owner" }
+      requestBody: { $ref: "#/components/requestBodies/Goal" }
+      responses:
+        "201": { description: Objetivo guardado }
+        "400": { description: Datos inválidos }
+        "404": { description: Referencia no disponible }
+        "409": { description: Duplicado o intervalo solapado }
+  /goals/{id}:
+    put:
+      parameters:
+        - {
+            name: id,
+            in: path,
+            required: true,
+            schema: { type: string, format: uuid },
+          }
+        - { $ref: "#/components/parameters/OperationId" }
+        - { $ref: "#/components/parameters/Owner" }
+        - { $ref: "#/components/parameters/Revision" }
+      requestBody: { $ref: "#/components/requestBodies/Goal" }
+      responses:
+        "200": { description: Objetivo actualizado }
+        "404": { description: Registro no disponible }
+        "409": { description: Revisión desactualizada }
+    delete:
+      summary: Mover a la papelera
+      parameters:
+        - {
+            name: id,
+            in: path,
+            required: true,
+            schema: { type: string, format: uuid },
+          }
+        - { $ref: "#/components/parameters/Revision" }
+      responses:
+        "204":
+          {
+            description: "En la papelera, o ya retirado si se envió la revisión",
+          }
+        "404": { description: Registro no disponible }
+        "409": { description: Revisión desactualizada }
+  /courses:
+    post:
+      parameters:
+        - { $ref: "#/components/parameters/ResourceId" }
+        - { $ref: "#/components/parameters/OperationId" }
+        - { $ref: "#/components/parameters/Owner" }
+      requestBody: { $ref: "#/components/requestBodies/Course" }
+      responses:
+        "201": { description: Recurso de aprendizaje guardado }
+        "400": { description: Datos inválidos }
+        "404": { description: Referencia no disponible }
+        "409": { description: Duplicado o intervalo solapado }
+  /courses/{id}:
+    put:
+      parameters:
+        - {
+            name: id,
+            in: path,
+            required: true,
+            schema: { type: string, format: uuid },
+          }
+        - { $ref: "#/components/parameters/OperationId" }
+        - { $ref: "#/components/parameters/Owner" }
+        - { $ref: "#/components/parameters/Revision" }
+      requestBody: { $ref: "#/components/requestBodies/Course" }
+      responses:
+        "200": { description: Recurso de aprendizaje actualizado }
+        "404": { description: Registro no disponible }
+        "409": { description: Revisión desactualizada }
+    delete:
+      summary: Mover a la papelera
+      parameters:
+        - {
+            name: id,
+            in: path,
+            required: true,
+            schema: { type: string, format: uuid },
+          }
+        - { $ref: "#/components/parameters/Revision" }
+      responses:
+        "204":
+          {
+            description: "En la papelera, o ya retirado si se envió la revisión",
+          }
+        "404": { description: Registro no disponible }
+        "409": { description: Revisión desactualizada }
+  /skills:
+    post:
+      parameters:
+        - { $ref: "#/components/parameters/ResourceId" }
+        - { $ref: "#/components/parameters/OperationId" }
+        - { $ref: "#/components/parameters/Owner" }
+      requestBody: { $ref: "#/components/requestBodies/Skill" }
+      responses:
+        "201": { description: Competencia guardado }
+        "400": { description: Datos inválidos }
+        "404": { description: Referencia no disponible }
+        "409": { description: Duplicado o intervalo solapado }
+  /skills/{id}:
+    put:
+      parameters:
+        - {
+            name: id,
+            in: path,
+            required: true,
+            schema: { type: string, format: uuid },
+          }
+        - { $ref: "#/components/parameters/OperationId" }
+        - { $ref: "#/components/parameters/Owner" }
+        - { $ref: "#/components/parameters/Revision" }
+      requestBody: { $ref: "#/components/requestBodies/Skill" }
+      responses:
+        "200": { description: Competencia actualizado }
+        "404": { description: Registro no disponible }
+        "409": { description: Revisión desactualizada }
+    delete:
+      summary: Mover a la papelera
+      parameters:
+        - {
+            name: id,
+            in: path,
+            required: true,
+            schema: { type: string, format: uuid },
+          }
+        - { $ref: "#/components/parameters/Revision" }
+      responses:
+        "204":
+          {
+            description: "En la papelera, o ya retirado si se envió la revisión",
+          }
+        "404": { description: Registro no disponible }
+        "409": { description: Revisión desactualizada }
+  /evidence:
+    post:
+      parameters:
+        - { $ref: "#/components/parameters/ResourceId" }
+        - { $ref: "#/components/parameters/OperationId" }
+        - { $ref: "#/components/parameters/Owner" }
+      requestBody: { $ref: "#/components/requestBodies/Evidence" }
+      responses:
+        "201": { description: Evidencia guardado }
+        "400": { description: Datos inválidos }
+        "404": { description: Referencia no disponible }
+        "409": { description: Duplicado o intervalo solapado }
+  /evidence/{id}:
+    put:
+      parameters:
+        - {
+            name: id,
+            in: path,
+            required: true,
+            schema: { type: string, format: uuid },
+          }
+        - { $ref: "#/components/parameters/OperationId" }
+        - { $ref: "#/components/parameters/Owner" }
+        - { $ref: "#/components/parameters/Revision" }
+      requestBody: { $ref: "#/components/requestBodies/Evidence" }
+      responses:
+        "200": { description: Evidencia actualizado }
+        "404": { description: Registro no disponible }
+        "409": { description: Revisión desactualizada }
+    delete:
+      summary: Mover a la papelera
+      parameters:
+        - {
+            name: id,
+            in: path,
+            required: true,
+            schema: { type: string, format: uuid },
+          }
+        - { $ref: "#/components/parameters/Revision" }
+      responses:
+        "204":
+          {
+            description: "En la papelera, o ya retirado si se envió la revisión",
+          }
+        "404": { description: Registro no disponible }
+        "409": { description: Revisión desactualizada }
+  /time_entries:
+    post:
+      parameters:
+        - { $ref: "#/components/parameters/ResourceId" }
+        - { $ref: "#/components/parameters/OperationId" }
+        - { $ref: "#/components/parameters/Owner" }
+      requestBody: { $ref: "#/components/requestBodies/TimeEntry" }
+      responses:
+        "201": { description: Sesión de tiempo guardado }
+        "400": { description: Datos inválidos }
+        "404": { description: Referencia no disponible }
+        "409": { description: Duplicado o intervalo solapado }
+  /time_entries/{id}:
+    put:
+      parameters:
+        - {
+            name: id,
+            in: path,
+            required: true,
+            schema: { type: string, format: uuid },
+          }
+        - { $ref: "#/components/parameters/OperationId" }
+        - { $ref: "#/components/parameters/Owner" }
+        - { $ref: "#/components/parameters/Revision" }
+      requestBody: { $ref: "#/components/requestBodies/TimeEntry" }
+      responses:
+        "200": { description: Sesión de tiempo actualizado }
+        "404": { description: Registro no disponible }
+        "409": { description: Revisión desactualizada }
+    delete:
+      summary: Mover a la papelera
+      parameters:
+        - {
+            name: id,
+            in: path,
+            required: true,
+            schema: { type: string, format: uuid },
+          }
+        - { $ref: "#/components/parameters/Revision" }
+      responses:
+        "204":
+          {
+            description: "En la papelera, o ya retirado si se envió la revisión",
+          }
+        "404": { description: Registro no disponible }
+        "409": { description: Revisión desactualizada }
+  /habits:
+    post:
+      parameters:
+        - { $ref: "#/components/parameters/ResourceId" }
+        - { $ref: "#/components/parameters/OperationId" }
+        - { $ref: "#/components/parameters/Owner" }
+      requestBody: { $ref: "#/components/requestBodies/Habit" }
+      responses:
+        "201": { description: Hábito guardado }
+        "400": { description: Datos inválidos }
+        "404": { description: Referencia no disponible }
+        "409": { description: Duplicado o intervalo solapado }
+  /habits/{id}:
+    put:
+      parameters:
+        - {
+            name: id,
+            in: path,
+            required: true,
+            schema: { type: string, format: uuid },
+          }
+        - { $ref: "#/components/parameters/OperationId" }
+        - { $ref: "#/components/parameters/Owner" }
+        - { $ref: "#/components/parameters/Revision" }
+      requestBody: { $ref: "#/components/requestBodies/Habit" }
+      responses:
+        "200": { description: Hábito actualizado }
+        "404": { description: Registro no disponible }
+        "409": { description: Revisión desactualizada }
+    delete:
+      summary: Mover a la papelera
+      parameters:
+        - {
+            name: id,
+            in: path,
+            required: true,
+            schema: { type: string, format: uuid },
+          }
+        - { $ref: "#/components/parameters/Revision" }
+      responses:
+        "204":
+          {
+            description: "En la papelera, o ya retirado si se envió la revisión",
+          }
+        "404": { description: Registro no disponible }
+        "409": { description: Revisión desactualizada }
+  /reviews:
+    post:
+      parameters:
+        - { $ref: "#/components/parameters/ResourceId" }
+        - { $ref: "#/components/parameters/OperationId" }
+        - { $ref: "#/components/parameters/Owner" }
+      requestBody: { $ref: "#/components/requestBodies/Review" }
+      responses:
+        "201": { description: Revisión guardado }
+        "400": { description: Datos inválidos }
+        "404": { description: Referencia no disponible }
+        "409": { description: Duplicado o intervalo solapado }
+  /reviews/{id}:
+    put:
+      parameters:
+        - {
+            name: id,
+            in: path,
+            required: true,
+            schema: { type: string, format: uuid },
+          }
+        - { $ref: "#/components/parameters/OperationId" }
+        - { $ref: "#/components/parameters/Owner" }
+        - { $ref: "#/components/parameters/Revision" }
+      requestBody: { $ref: "#/components/requestBodies/Review" }
+      responses:
+        "200": { description: Revisión actualizado }
+        "404": { description: Registro no disponible }
+        "409": { description: Revisión desactualizada }
+    delete:
+      summary: Mover a la papelera
+      parameters:
+        - {
+            name: id,
+            in: path,
+            required: true,
+            schema: { type: string, format: uuid },
+          }
+        - { $ref: "#/components/parameters/Revision" }
+      responses:
+        "204":
+          {
+            description: "En la papelera, o ya retirado si se envió la revisión",
+          }
+        "404": { description: Registro no disponible }
+        "409": { description: Revisión desactualizada }
+  /projects/{id}:
+    put:
+      parameters:
+        - {
+            name: id,
+            in: path,
+            required: true,
+            schema: { type: string, format: uuid },
+          }
+        - { $ref: "#/components/parameters/OperationId" }
+        - { $ref: "#/components/parameters/Owner" }
+        - { $ref: "#/components/parameters/Revision" }
+      requestBody: { $ref: "#/components/requestBodies/Project" }
+      responses:
+        "200": { description: Proyecto actualizado }
+        "404": { description: Registro no disponible }
+        "409": { description: Revisión desactualizada }
+    delete:
+      summary: Mover a la papelera
+      parameters:
+        - {
+            name: id,
+            in: path,
+            required: true,
+            schema: { type: string, format: uuid },
+          }
+        - { $ref: "#/components/parameters/Revision" }
+      responses:
+        "204":
+          {
+            description: "En la papelera, o ya retirado si se envió la revisión",
+          }
+        "404": { description: Registro no disponible }
+        "409": { description: Revisión desactualizada }
+  /habits/{id}/days/{day}:
+    put:
+      summary: Marcar un día. Repetir la petición no cambia el resultado
+      parameters:
+        - {
+            name: id,
+            in: path,
+            required: true,
+            schema: { type: string, format: uuid },
+          }
+        - {
+            name: day,
+            in: path,
+            required: true,
+            schema: { type: string, format: date },
+          }
+      responses:
+        "204": { description: Día marcado }
+        "404": { description: Hábito no disponible }
+    delete:
+      parameters:
+        - {
+            name: id,
+            in: path,
+            required: true,
+            schema: { type: string, format: uuid },
+          }
+        - {
+            name: day,
+            in: path,
+            required: true,
+            schema: { type: string, format: date },
+          }
+      responses:
+        "204": { description: Día sin marcar }
+  /trash:
+    get:
+      responses:
+        "200":
+          { description: "Hasta 500 elementos con id, kind, title y deleted" }
+  /trash/{id}/restore:
+    post:
+      parameters:
+        - {
+            name: id,
+            in: path,
+            required: true,
+            schema: { type: string, format: uuid },
+          }
+      responses:
+        "200":
+          { description: Registro recuperado con sus relaciones disponibles }
+        "404": { description: Elemento no disponible }
+        "409": { description: Falta la competencia de la evidencia }
+  /trash/{id}:
+    delete:
+      summary: Borrado definitivo
+      parameters:
+        - {
+            name: id,
+            in: path,
+            required: true,
+            schema: { type: string, format: uuid },
+          }
+      responses:
+        "204": { description: Eliminado sin recuperación posible }
+        "404": { description: Elemento no disponible }
+  /export:
+    get:
+      responses:
+        "200":
+          {
+            description: "Copia en formato praxis-2 con módulos, versiones y posiciones",
+          }
+  /import:
+    post:
+      summary: Combinar una copia con el espacio. Lo existente no se sobrescribe
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object } } }
+      responses:
+        "200":
+          description: Cantidad de registros añadidos
+          content:
+            application/json:
+              schema: { type: object, properties: { added: { type: integer } } }
+        "400": { description: Copia inválida. No se guarda nada }
+        "413": { description: Más de 25 MB }
+  /password:
+    post:
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [current, password]
+              properties:
+                current: { type: string }
+                password: { type: string, minLength: 12, maxLength: 128 }
+      responses:
+        "204": { description: Contraseña cambiada y demás sesiones cerradas }
+        "403": { description: Contraseña actual incorrecta }
 components:
+  parameters:
+    ResourceId:
+      {
+        name: X-Praxis-Id,
+        in: header,
+        description: Identidad elegida por el cliente,
+        schema: { type: string, format: uuid },
+      }
+    OperationId:
+      {
+        name: X-Praxis-Op,
+        in: header,
+        description: Reutilizar solo al reintentar la misma operación,
+        schema: { type: string, format: uuid },
+      }
+    Owner:
+      {
+        name: X-Praxis-Owner,
+        in: header,
+        description: Cuenta que creó la operación,
+        schema: { type: string },
+      }
+    Revision:
+      {
+        name: X-Praxis-Revision,
+        in: header,
+        description: Revisión que se editó,
+        schema: { type: integer, minimum: 1 },
+      }
   schemas:
     Position:
       type: object
@@ -289,6 +828,169 @@ components:
   securitySchemes:
     session: { type: apiKey, in: cookie, name: sid }
   requestBodies:
+    Project:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required: [name]
+            properties:
+              name: { type: string, minLength: 1, maxLength: 80 }
+              detail: { type: string, maxLength: 10000, default: "" }
+              goal: { type: [string, "null"], format: uuid }
+              due: { type: [string, "null"], format: date }
+              state: { enum: [active, paused, done], default: active }
+    Goal:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required: [title, year]
+            properties:
+              title: { type: string, minLength: 1, maxLength: 240 }
+              why: { type: string, maxLength: 10000, default: "" }
+              area: { type: string, maxLength: 60, default: "" }
+              year: { type: integer, minimum: 2000, maximum: 2200 }
+              starts: { type: [string, "null"], format: date }
+              due: { type: [string, "null"], format: date }
+              priority: { type: integer, minimum: 0, maximum: 2, default: 0 }
+              state: { enum: [active, paused, done, dropped], default: active }
+              results:
+                type: array
+                maxItems: 20
+                items:
+                  type: object
+                  additionalProperties: false
+                  required: [title, current, target]
+                  properties:
+                    title: { type: string, minLength: 1, maxLength: 240 }
+                    unit: { type: string, maxLength: 20 }
+                    start: { type: number, default: 0 }
+                    current: { type: number }
+                    target: { type: number, description: Distinto de start }
+                    weight: { type: integer, minimum: 1, maximum: 10 }
+    Course:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required: [title]
+            properties:
+              title: { type: string, minLength: 1, maxLength: 240 }
+              detail: { type: string, maxLength: 10000, default: "" }
+              priority: { type: integer, minimum: 0, maximum: 2, default: 0 }
+              url:
+                {
+                  type: string,
+                  maxLength: 2000,
+                  description: Solo http o https,
+                }
+              goal: { type: [string, "null"], format: uuid }
+              author: { type: string, maxLength: 160 }
+              platform: { type: string, maxLength: 80 }
+              kind:
+                {
+                  enum:
+                    [course, book, video, docs, article, lab, certification],
+                }
+              ownership: { enum: [wishlist, owned], default: owned }
+              state: { enum: [pending, planned, doing, paused, done, dropped] }
+              progress: { type: [integer, "null"], minimum: 0, maximum: 100 }
+    Skill:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required: [title]
+            properties:
+              title: { type: string, minLength: 1, maxLength: 240 }
+              area: { type: string, maxLength: 60, default: "" }
+              detail: { type: string, maxLength: 10000, default: "" }
+    Evidence:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required: [title, day, skill, level, autonomy]
+            properties:
+              title: { type: string, minLength: 1, maxLength: 240 }
+              detail: { type: string, maxLength: 10000, default: "" }
+              url:
+                {
+                  type: string,
+                  maxLength: 2000,
+                  description: Solo http o https,
+                }
+              day: { type: string, format: date }
+              skill: { type: string, format: uuid }
+              course: { type: [string, "null"], format: uuid }
+              level: { type: integer, minimum: 0, maximum: 5 }
+              autonomy: { enum: [alone, docs, tutor, assisted, generated] }
+    TimeEntry:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required: [title, starts]
+            properties:
+              title: { type: string, minLength: 1, maxLength: 240 }
+              detail: { type: string, maxLength: 10000, default: "" }
+              starts: { type: string, format: date-time }
+              ends: { type: [string, "null"], format: date-time }
+              kind:
+                {
+                  enum:
+                    [work, theory, guided, practice, reading, review, project],
+                }
+              autonomy:
+                { enum: [alone, docs, tutor, assisted, generated, null] }
+              project: { type: [string, "null"], format: uuid }
+              task: { type: [string, "null"], format: uuid }
+              goal: { type: [string, "null"], format: uuid }
+              course: { type: [string, "null"], format: uuid }
+              skill: { type: [string, "null"], format: uuid }
+    Habit:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required: [title]
+            properties:
+              title: { type: string, minLength: 1, maxLength: 240 }
+              area: { type: string, maxLength: 60, default: "" }
+              detail: { type: string, maxLength: 10000, default: "" }
+              per_week: { type: integer, minimum: 1, maximum: 7, default: 7 }
+              state: { enum: [active, paused], default: active }
+    Review:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required: [kind, day]
+            properties:
+              kind: { enum: [day, week, month, quarter, year] }
+              day: { type: string, format: date }
+              wins: { type: string, maxLength: 10000, default: "" }
+              lessons: { type: string, maxLength: 10000, default: "" }
+              obstacles: { type: string, maxLength: 10000, default: "" }
+              changes: { type: string, maxLength: 10000, default: "" }
+              next: { type: string, maxLength: 10000, default: "" }
     Task:
       required: true
       content:
@@ -304,6 +1006,20 @@ components:
               project: { type: [string, "null"], format: uuid }
               priority: { type: integer, minimum: 0, maximum: 2, default: 0 }
               note: { type: [string, "null"], format: uuid }
+              goal: { type: [string, "null"], format: uuid }
+              due: { type: [string, "null"], format: date }
+              detail: { type: string, maxLength: 10000, default: "" }
+              repeat: { enum: [daily, weekdays, weekly, monthly, null] }
+              checks:
+                type: array
+                maxItems: 100
+                items:
+                  type: object
+                  additionalProperties: false
+                  required: [text, done]
+                  properties:
+                    text: { type: string, minLength: 1, maxLength: 240 }
+                    done: { type: boolean }
     Note:
       required: true
       content:
@@ -388,6 +1104,9 @@ components:
               starts:
                 { type: string, pattern: "^([01][0-9]|2[0-3]):[0-5][0-9]$" }
               ends: { type: string, pattern: "^([01][0-9]|2[0-3]):[0-5][0-9]$" }
+              detail: { type: string, maxLength: 10000, default: "" }
+              repeat: { enum: [daily, weekdays, weekly, monthly, null] }
+              until: { type: [string, "null"], format: date }
     Entry:
       required: true
       content:

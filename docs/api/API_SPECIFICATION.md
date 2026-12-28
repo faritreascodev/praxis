@@ -31,3 +31,17 @@ GET /workspace incluye revision por nota. POST /notes y PUT /notes/{id} devuelve
 GET /notes/{id}/versions admite before como cursor exclusivo. GET /notes/{id}/versions/{number} recupera una versión puntual. POST /notes/{id}/versions/{number}/restore recibe revision actual y opcionalmente requestId. Si el documento cambió, revisar la versión más reciente antes de intentarlo otra vez.
 
 GET /graph/positions devuelve las coordenadas del espacio. PUT recibe un array de 1 a 400 puntos distintos con id, x e y en unidades del grafo. No se eliminan los elementos omitidos. Se rechaza el lote completo si incluye un recurso de otro espacio.
+
+## Ampliación 008–012
+
+Todos los módulos salvo las notas se sirven desde un registro único en entities.ts. Cada uno admite POST /{módulo}, PUT /{módulo}/{id} y DELETE /{módulo}/{id}. Módulos: goals, projects, tasks, events, courses, skills, evidence, time_entries, habits y reviews. El diario contable solo admite POST. PUT sustituye todos los campos editables.
+
+Cabeceras de escritura. X-Praxis-Id fija el UUID al crear. X-Praxis-Op identifica la operación y permite repetirla sin duplicar. X-Praxis-Revision es la revisión editada y produce 409 si ya cambió. X-Praxis-Owner rechaza operaciones de otra cuenta.
+
+Completar una tarea con repeat cierra esa ocurrencia y crea la siguiente. La ocurrencia cerrada deja de repetirse. Las sesiones de tiempo no se solapan y solo puede haber una en marcha. El nivel de una competencia se lee de su evidencia. No existe un campo para escribirlo.
+
+DELETE mueve a la papelera. POST /trash/{id}/restore recupera el registro con las relaciones cuyos extremos existan. DELETE /trash/{id} es definitivo.
+
+GET /export devuelve el formato praxis-2. POST /import acepta esa copia y las descargas anteriores, hasta 25 MB. Se valida entera y se guarda en una transacción. Lo existente no se sobrescribe, repetirla añade 0 y un proyecto con el mismo nombre se considera el mismo. Una copia de otra cuenta recibe identificadores nuevos.
+
+POST /password exige la contraseña actual y cierra las demás sesiones.

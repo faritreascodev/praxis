@@ -2,17 +2,27 @@
 
 | Área | Disponible | Pendiente |
 |---|---|---|
-| Identidad | Alta local, Argon2id, cookies, revocación y aislamiento | Roles, auditoría y recuperación de cuenta |
-| Navegación | Temas, menú adaptable, paleta, comandos, animación con movimiento reducido | Personalización de atajos y auditoría WCAG |
-| Notas | Cuadernos, Markdown, fijado, enlaces inversos, búsqueda textual, tareas vinculadas | Adjuntos y dibujo |
-| Calendario | Mes, agenda por día, creación y edición de eventos, tareas compartidas | Recurrencia, cambios de zona, vista semanal, eliminación y sincronización |
-| Tareas y proyectos | Bandeja, Mi día, prioridades, lista, Kanban, progreso y contexto | Subtareas, hitos, comentarios, archivos, recordatorios, colaboración |
-| Contabilidad | Asiento simple USD, diario, caja y banco, resultado acumulado | Cuentas configurables, facturas, conciliación e informes por período |
-| Segundo cerebro | Grafo con posiciones persistentes, relaciones automáticas y manuales, búsqueda SQL paginada y filtros | Optimizar el espacio para grandes volúmenes |
-| Datos | JSON de los cinco módulos, migraciones 001 a 007 | Importación, prueba de restauración y paginación |
+| Identidad | Alta local, Argon2id, cookies, revocación, aislamiento y cambio de contraseña | Roles, auditoría y recuperación de cuenta |
+| Navegación | Inicio personalizable, temas, menú adaptable, paleta y atajos | Atajos configurables y auditoría WCAG manual |
+| Notas | Cuadernos, Markdown, bloques, versiones, enlaces inversos y tareas vinculadas | Adjuntos y dibujo |
+| Calendario | Mes, agenda, eventos recurrentes, Próximamente y descarga ICS | Excepciones de una serie, zonas horarias, vista semanal y sincronización externa |
+| Tareas y proyectos | Bandeja, Mi día, prioridad, plan y fecha límite, pasos, recurrencia, filtros, lista y Kanban | Hitos, comentarios, archivos, recordatorios fuera de la aplicación, sprints y colaboración |
+| Objetivos | Ciclos anuales, áreas y resultados clave ponderados | Historial de mediciones |
+| Aprendizaje | Biblioteca, importación CSV, competencias y evidencias | XLSX y rutas de aprendizaje |
+| Tiempo y hábitos | Temporizador, registro manual, hábitos semanales y revisiones por período | Informes comparativos |
+| Contabilidad | Asiento simple USD, diario, caja y banco, resultado acumulado | Presupuestos, metas de ahorro, cuentas configurables, conciliación e informes |
+| Segundo cerebro | Grafo con posiciones persistentes, relaciones, búsqueda SQL y filtros | Optimización para grandes volúmenes |
+| Datos | Papelera, exportación e importación verificadas, migraciones 001 a 012 | Retención configurable y paginación |
+| Sin conexión | PWA instalable, cola local, conflictos con elección de versión | Notificaciones push |
 
-Pruebas en apps/api/src/test.ts y apps/web/tests cubren acceso, persistencia local, aislamiento, arrastre, navegación de notas, fechas, validación contable y ancho móvil. Compose requiere validación con PostgreSQL en servidor. El alcance ampliado de las aplicaciones de referencia y las fases 3 a 6 siguen en desarrollo.
+## Verificación
 
-Siguiente entrega recomendada. Carga incremental del espacio, política configurable de retención y recordatorios.
+- apps/api/src/test.ts y life.test.ts cubren acceso, aislamiento, concurrencia, recurrencia, papelera, copia y restauración.
+- apps/web/unit cubre fechas, métricas, CSV, ICS y la cola sin conexión.
+- apps/web/tests recorre los flujos en Chromium y revisa accesibilidad y ancho móvil.
+- apps/web/compat comprueba el modo sin conexión en Chromium, Firefox y WebKit.
+- El CI ejecuta life.test.ts sobre PostgreSQL 17. Compose, el proxy HTTPS y el rol limitado siguen sin validarse en un servidor.
 
+Universidad, carrera y la aplicación Flutter no se han iniciado.
 
+Siguiente entrega recomendada. Presupuestos y metas de ahorro, recordatorios y carga incremental del espacio.
