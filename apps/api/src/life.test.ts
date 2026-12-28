@@ -347,6 +347,172 @@ test("exportar y recuperar todo el espacio", async () => {
   }
 });
 
+test("cuentas, movimientos, recurrentes y conservación del historial", async () => {
+  const { db, client } = await setup();
+  try {
+    const a = await client(),
+      b = await client();
+    const [{ now }] = await db.query<{ now: string }>(
+      "select (now() at time zone 'America/Guayaquil')::date::text as now",
+    );
+    const bank = await a.make("accounts", {
+      title: "Banco",
+      kind: "bank",
+      opening: 10000,
+    });
+    const goal = await a.make("accounts", {
+      title: "Viaje",
+      kind: "savings",
+      target_cents: 50000,
+    });
+    const pay = await a.make("categories", { title: "Sueldo", kind: "income" });
+    const food = await a.make("categories", {
+      title: "Comida",
+      kind: "expense",
+      budget_cents: 20000,
+    });
+    await a.call("post", "categories", 409, {
+      title: "Comida",
+      kind: "expense",
+    });
+    const spend = {
+      title: "Almuerzo",
+      kind: "expense",
+      day: now,
+      cents: 350,
+      account: bank,
+      category: food,
+    };
+    const m = await a.make("movements", spend);
+    await a.call("post", "movements", 400, { ...spend, cents: 0 });
+    await a.call("post", "movements", 400, { ...spend, target: goal });
+    await a.call("post", "movements", 400, { ...spend, kind: "transfer" });
+    await a.call("post", "movements", 404, { ...spend, category: pay });
+    await b.call("post", "movements", 404, { ...spend, category: null });
+    await a.make("movements", {
+      ...spend,
+      kind: "transfer",
+      target: goal,
+      category: null,
+    });
+
+    // Three automatic paydays are due. Opening the space from two tabs records each one once.
+    const [{ first }] = await db.query<{ first: string }>(
+      "select ($1::date-28)::text as first",
+      [now],
+    );
+    const salary = {
+      title: "Sueldo",
+      kind: "income",
+      cents: 60000,
+      account: bank,
+      category: pay,
+      day: first,
+      repeat: "biweekly",
+      auto: true,
+    };
+    const s = await a.make("plans", salary);
+    await Promise.all([a.space(), a.space()]);
+    const paid = (x: Row) => x.movements.filter((r: Row) => r.plan === s);
+    let space = await a.space();
+    assert.equal(paid(space).length, 3);
+    assert.equal(space.plans[0].settled, now);
+    // Editing one payment keeps its origin. Removing it does not bring it back.
+    const { id, revision } = paid(space)[0];
+    await a.call(
+      "put",
+      "movements/" + id,
+      200,
+      { ...spend, kind: "income", category: pay, cents: 61000 },
+      { "X-Praxis-Revision": String(revision) },
+    );
+    space = await a.space();
+    assert.equal(paid(space).length, 3);
+    await a.call("delete", "movements/" + id, 204);
+    assert.equal(paid(await a.space()).length, 2);
+    await a.call("post", `trash/${id}/restore`, 200);
+    assert.equal(paid(await a.space()).length, 3);
+
+    // A series awaiting confirmation takes the real amount and can be skipped.
+    const rent = await a.make("plans", {
+      ...salary,
+      title: "Luz",
+      kind: "expense",
+      category: food,
+      auto: false,
+    });
+    const at = (d: string) => `plans/${rent}/occurrences/${d}`;
+    const [{ second }] = await db.query<{ second: string }>(
+      "select ($1::date-14)::text as second",
+      [now],
+    );
+    await a.call("put", at(second), 409, { cents: 2150 });
+    await b.call("put", at(first), 404, { cents: 2150 });
+    const op = { "X-Praxis-Op": crypto.randomUUID() };
+    for (let i = 0; i < 2; i++)
+      await a.call("put", at(first), 204, { cents: 2150 }, op);
+    await a.call("put", at(second), 204, { cents: 1, skip: true });
+    space = await a.space();
+    const lights = space.movements.filter((r: Row) => r.plan === rent);
+    assert.deepEqual(
+      lights.map((r: Row) => [r.cents, r.occurrence]),
+      [[2150, first]],
+    );
+
+    // Accounts with history are archived, not removed.
+    await a.call("delete", "accounts/" + bank, 409);
+    await a.call("delete", "categories/" + food, 204);
+    assert.equal(
+      (await a.space()).movements.find((r: Row) => r.id === m).category,
+      null,
+    );
+    await a.call("post", `trash/${food}/restore`, 200);
+    const file = await a.call("get", "export", 200);
+    await b.make("categories", { title: "Comida", kind: "expense" });
+    await b.call("post", "import", 200, file);
+    assert.equal((await b.call("post", "import", 200, file)).added, 0);
+    const copy = await b.space();
+    assert.equal(copy.movements.length, file.movements.length);
+    assert.equal(copy.categories.length, 2);
+    assert.equal(
+      copy.movements.filter((r: Row) => r.plan).length,
+      file.movements.filter((r: Row) => r.plan).length,
+    );
+
+    const rows = await db.query<{ d: string }>(
+      `select occurrence_after(o::date,r,a::date)::text d from (values
+('2027-01-31','monthly',null),('2027-01-31','monthly','2027-01-31'),('2027-01-31','monthly','2027-02-28'),
+('2027-01-10','semimonthly',null),('2027-01-10','semimonthly','2027-01-15'),
+('2028-02-29','yearly','2028-02-29'),('2027-01-01','weekly','2027-01-08')) v(o,r,a)`,
+    );
+    assert.deepEqual(
+      rows.map((r) => r.d),
+      [
+        "2027-01-31",
+        "2027-02-28",
+        "2027-03-31",
+        "2027-01-15",
+        "2027-01-31",
+        "2029-02-28",
+        "2027-01-15",
+      ],
+    );
+    // Resuming a paused series does not record the time it was paused.
+    const old = { ...salary, title: "Club", state: "paused" };
+    const club = await a.make("plans", old);
+    await a.call("put", "plans/" + club, 200, { ...old, state: "active" });
+    const after = (await a.space()).movements.filter(
+      (r: Row) => r.plan === club,
+    );
+    assert.deepEqual(
+      after.map((r: Row) => r.occurrence),
+      [now],
+    );
+  } finally {
+    await db.close();
+  }
+});
+
 test("cambiar la contraseña cierra las demás sesiones", async () => {
   const { db, server, client } = await setup();
   try {

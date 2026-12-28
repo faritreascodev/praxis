@@ -19,6 +19,9 @@ const extras = z.object({
   revision,
   created: stamp.optional(),
   completed: stamp.nullish(),
+  settled: z.iso.date().nullish(),
+  plan: uuid.nullish(),
+  occurrence: z.iso.date().nullish(),
   updated: stamp.optional(),
 });
 const archive = z.object({
@@ -55,13 +58,18 @@ function rowsOf(kind: Entity, raw: unknown): Row[] {
           .filter((c) => item[c] !== undefined)
           .map((c) => [c, item[c]]),
       );
-      const { id, revision, created, completed } = extras.parse(item);
+      const { id, revision, created, completed, settled, plan, occurrence } =
+        extras.parse(item);
       return {
         ...schemas[kind].parse(known),
         id,
         created: created ?? new Date().toISOString(),
         ...(kind === "journal" ? {} : { revision }),
         ...(kind === "tasks" ? { completed: completed ?? null } : {}),
+        ...(kind === "plans" ? { settled: settled ?? null } : {}),
+        ...(kind === "movements"
+          ? { plan: plan ?? null, occurrence: occurrence ?? null }
+          : {}),
       };
     });
 }
@@ -176,16 +184,24 @@ export async function load(db: DB, space: string, input: unknown) {
   );
   let text = JSON.stringify(content);
   if (foreign) text = relocate(text, space);
-  // A project with the same name is the same project.
+  // A project or category with the same name is the same one.
   content = JSON.parse(text) as Table[];
   const names = await db.query<{ id: string; name: string }>(
-    "select id,name from projects where space=$1",
+    `select id,'projects:'||name as name from projects where space=$1
+union all select id,'categories:'||kind||':'||title from categories where space=$1`,
     [space],
   );
   const current = new Map(names.map((p) => [p.name, p.id]));
-  for (const p of content.find((t) => t.table === "projects")?.rows ?? []) {
-    const id = current.get(String(p.name));
-    if (id && id !== p.id) text = text.replaceAll(String(p.id), id);
+  for (const { table, rows } of content) {
+    if (table !== "projects" && table !== "categories") continue;
+    for (const p of rows) {
+      const name =
+        table === "projects"
+          ? "projects:" + p.name
+          : "categories:" + p.kind + ":" + p.title;
+      const id = current.get(name);
+      if (id && id !== p.id) text = text.replaceAll(String(p.id), id);
+    }
   }
   content = JSON.parse(text) as Table[];
   // Identities may have changed. Links are stored in canonical order.

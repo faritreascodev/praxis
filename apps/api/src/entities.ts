@@ -161,6 +161,58 @@ const entry = z
   })
   .refine((e) => !e.ends || Date.parse(e.ends) > Date.parse(e.starts));
 
+const cents = z.int().positive().max(2147483647);
+const amountCents = z.int().positive().max(1e14).nullable().default(null);
+const flow = z.enum(["expense", "income", "transfer"]);
+const target = id;
+// A transfer moves money between two own accounts, so it has no category.
+const balanced = (m: {
+  kind: string;
+  account: string;
+  target: string | null;
+  category: string | null;
+}) =>
+  m.kind === "transfer"
+    ? !!m.target && m.target !== m.account && !m.category
+    : !m.target;
+const movement = z
+  .strictObject({
+    title,
+    kind: flow,
+    day,
+    cents,
+    account: z.uuid(),
+    target,
+    category: id,
+    project: id,
+    detail,
+  })
+  .refine(balanced);
+const plan = z
+  .strictObject({
+    title,
+    kind: flow,
+    cents,
+    account: z.uuid(),
+    target,
+    category: id,
+    project: id,
+    day,
+    repeat: z.enum([
+      "weekly",
+      "biweekly",
+      "semimonthly",
+      "monthly",
+      "quarterly",
+      "yearly",
+    ]),
+    until: date,
+    auto: z.boolean().default(false),
+    state: z.enum(["active", "paused"]).default("active"),
+    detail,
+  })
+  .refine((p) => balanced(p) && (!p.until || p.until >= p.day));
+
 export const schemas = {
   goals: goal,
   projects: project,
@@ -187,6 +239,30 @@ export const schemas = {
     per_week: z.int().min(1).max(7).default(7),
     state: z.enum(["active", "paused"]).default("active"),
   }),
+  accounts: z.strictObject({
+    title,
+    kind: z.enum([
+      "cash",
+      "bank",
+      "savings",
+      "investment",
+      "receivable",
+      "card",
+      "loan",
+    ]),
+    opening: z.int().min(-1e14).max(1e14).default(0),
+    target_cents: amountCents,
+    due: date,
+    state: z.enum(["active", "archived"]).default("active"),
+    detail,
+  }),
+  categories: z.strictObject({
+    title,
+    kind: z.enum(["expense", "income"]),
+    budget_cents: amountCents,
+  }),
+  plans: plan,
+  movements: movement,
   reviews: z.strictObject({
     kind: z.enum(["day", "week", "month", "quarter", "year"]),
     day,

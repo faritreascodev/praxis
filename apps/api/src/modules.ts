@@ -16,6 +16,10 @@ const order: Record<Entity, string> = {
   time_entries: "starts desc",
   habits: "created",
   reviews: "day desc",
+  accounts: "created",
+  categories: "kind,title",
+  plans: "title",
+  movements: "day desc,created desc",
 };
 export async function readSpace({ query }: DB, space: string) {
   const read = (sql: string) => query(sql, [space]);
@@ -43,6 +47,12 @@ from notes n where space=$1 order by pinned desc,updated desc`,
   }
   return { notes, connections, ...rows };
 }
+// Automatic series are recorded when the space is opened, without a background process.
+export const postDue = (db: DB, space: string) =>
+  db.query(
+    "select post_due($1,(now() at time zone 'America/Guayaquil')::date)",
+    [space],
+  );
 export function modules(db: DB) {
   const r = Router();
   for (const e of entities) {
@@ -56,6 +66,20 @@ export function modules(db: DB) {
     );
   }
   const entry = z.object({ id: z.uuid(), day: z.iso.date() });
+  const settlement = z.strictObject({
+    cents: z.int().positive().max(2147483647),
+    skip: z.boolean().default(false),
+  });
+  r.put("/plans/:id/occurrences/:day", async (req, res) => {
+    const { id, day } = entry.parse(req.params);
+    const { cents, skip } = settlement.parse(req.body);
+    const op = z.uuid().parse(req.get("X-Praxis-Op") || crypto.randomUUID());
+    const [{ outcome }] = await db.query<{ outcome: string }>(
+      "select settle_plan($1,$2,$3,$4,$5,$6) as outcome",
+      [res.locals.space, id, day, cents, skip, op],
+    );
+    res.sendStatus(outcome === "ok" ? 204 : outcome === "missing" ? 404 : 409);
+  });
   r.put("/habits/:id/days/:day", async (req, res) => {
     const { id, day } = entry.parse(req.params);
     await db.query(

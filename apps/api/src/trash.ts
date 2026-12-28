@@ -25,7 +25,7 @@ export function trash({ query }: DB) {
       );
       // A replayed removal is already satisfied. Without a revision the caller learns it was absent.
       if (outcome === "missing") res.sendStatus(expected ? 204 : 404);
-      else res.sendStatus(outcome === "conflict" ? 409 : 204);
+      else res.sendStatus(outcome === "ok" ? 204 : 409);
     });
   r.get("/trash", async (_, res) => {
     res.json(

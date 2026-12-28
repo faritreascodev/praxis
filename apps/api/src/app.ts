@@ -2,7 +2,7 @@ import { layout } from "./layout.ts";
 import { notes } from "./notes.ts";
 import { search } from "./search.ts";
 import { connections } from "./connections.ts";
-import { modules, readSpace } from "./modules.ts";
+import { modules, postDue, readSpace } from "./modules.ts";
 import { backup } from "./backup.ts";
 import { trash } from "./trash.ts";
 import express from "express";
@@ -53,6 +53,7 @@ export function app(db: DB) {
     modules(db),
   );
   api.get("/api/v1/workspace", async (_, res) => {
+    await postDue(db, res.locals.space);
     res.json({
       owner: res.locals.owner,
       expires: res.locals.expires,
