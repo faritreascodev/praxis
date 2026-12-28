@@ -1,0 +1,14 @@
+# STRIDE · PRAXIS
+
+El navegador cruza una frontera de confianza al escribir en /api/v1. El proxy entrega la cookie a Express. El router resuelve la membresía antes de consultar datos. La descarga JSON, el directorio PGlite y las copias salen de esa protección y requieren controles del sistema operativo.
+
+| Amenaza | Caso de abuso | Control aplicado | Riesgo pendiente |
+|---|---|---|---|
+| Suplantación | Reutilizar una sesión cerrada | Token aleatorio, digest en base, caducidad, logout y prueba de revocación | Revocación desde otros dispositivos y segundo factor |
+| Manipulación | Alterar un importe o un enlace | Validación estricta, entero positivo, dos cuentas distintas, FK compuestas y escritura atómica de enlaces | Versionado y detección de ediciones simultáneas |
+| Repudio | Negar la creación de un asiento | Diario sin edición por API y fecha del servidor | Registrar actor y auditoría protegida antes de colaborar |
+| Divulgación | Consultar otra cuenta o cargar píxeles externos | Ámbito por sesión, Markdown sin HTML ni imágenes, enlaces HTTP(S) sin referrer | Cifrado de copias y control de exportaciones |
+| Denegación | Saturar login o enviar contenido grande | Límite de login, cuerpo de 256 KiB y notas de 30 000 caracteres | Consulta de espacio sin paginar, límites globales y pruebas de carga |
+| Elevación | Asignar un proyecto ajeno o forzar space | Claves compuestas y espacio derivado de sesión, pruebas con dos cuentas | Separar rol migrador, privilegios por miembro y políticas a nivel de fila |
+
+La revisión es de diseño. Falta una auditoría independiente. Para reportar vulnerabilidades, evita publicar credenciales, volcados o información personal en issues.

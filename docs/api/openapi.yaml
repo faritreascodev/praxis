@@ -1,7 +1,7 @@
 openapi: 3.1.0
-info: {title: PRAXIS, version: 0.1.0}
-servers: [{url: /api/v1}]
-security: [{session: []}]
+info: { title: PRAXIS, version: 0.1.0 }
+servers: [{ url: /api/v1 }]
+security: [{ session: [] }]
 paths:
   /login:
     post:
@@ -14,19 +14,25 @@ paths:
               type: object
               required: [email, password]
               properties:
-                email: {type: string, format: email}
-                password: {type: string, minLength: 12, maxLength: 128}
+                email: { type: string, format: email }
+                password: { type: string, minLength: 12, maxLength: 128 }
       responses:
-        '204': {description: Sesión iniciada}
-        '401': {description: Acceso denegado}
+        "204": { description: Sesión iniciada }
+        "401": { description: Acceso denegado }
   /logout:
     post:
       responses:
-        '204': {description: Sesión revocada}
+        "204": { description: Sesión revocada }
   /workspace:
     get:
       responses:
-        '200': {description: Tareas y proyectos}
+        "200":
+          {
+            description: Espacio con tareas,
+            proyectos,
+            notas,
+            eventos y diario,
+          }
   /projects:
     post:
       requestBody:
@@ -37,24 +43,69 @@ paths:
               type: object
               required: [name]
               properties:
-                name: {type: string, minLength: 1, maxLength: 80}
+                name: { type: string, minLength: 1, maxLength: 80 }
       responses:
-        '201': {description: Proyecto creado}
+        "201": { description: Proyecto creado }
   /tasks:
     post:
-      requestBody: {$ref: '#/components/requestBodies/Task'}
+      requestBody: { $ref: "#/components/requestBodies/Task" }
       responses:
-        '201': {description: Tarea creada}
+        "201": { description: Tarea creada }
   /tasks/{id}:
     put:
       parameters:
-        - {in: path, name: id, required: true, schema: {type: string, format: uuid}}
-      requestBody: {$ref: '#/components/requestBodies/Task'}
+        - {
+            in: path,
+            name: id,
+            required: true,
+            schema: { type: string, format: uuid },
+          }
+      requestBody: { $ref: "#/components/requestBodies/Task" }
       responses:
-        '200': {description: Tarea actualizada}
+        "200": { description: Tarea actualizada }
+  /notes:
+    post:
+      requestBody: { $ref: "#/components/requestBodies/Note" }
+      responses:
+        "201": { description: Registro guardado }
+  /notes/{id}:
+    put:
+      parameters:
+        - {
+            in: path,
+            name: id,
+            required: true,
+            schema: { type: string, format: uuid },
+          }
+      requestBody: { $ref: "#/components/requestBodies/Note" }
+      responses:
+        "200": { description: Registro guardado }
+  /events:
+    post:
+      requestBody: { $ref: "#/components/requestBodies/Event" }
+      responses:
+        "201": { description: Registro guardado }
+  /events/{id}:
+    put:
+      parameters:
+        - {
+            in: path,
+            name: id,
+            required: true,
+            schema: { type: string, format: uuid },
+          }
+      requestBody: { $ref: "#/components/requestBodies/Event" }
+      responses:
+        "200": { description: Registro guardado }
+  /journal:
+    post:
+      requestBody: { $ref: "#/components/requestBodies/Entry" }
+      responses:
+        "201": { description: Registro guardado }
+
 components:
   securitySchemes:
-    session: {type: apiKey, in: cookie, name: sid}
+    session: { type: apiKey, in: cookie, name: sid }
   requestBodies:
     Task:
       required: true
@@ -65,7 +116,61 @@ components:
             additionalProperties: false
             required: [title, state, day, project]
             properties:
-              title: {type: string, minLength: 1, maxLength: 240}
-              state: {enum: [inbox, todo, doing, done]}
-              day: {type: [string, 'null'], format: date}
-              project: {type: [string, 'null'], format: uuid}
+              title: { type: string, minLength: 1, maxLength: 240 }
+              state: { enum: [inbox, todo, doing, done] }
+              day: { type: [string, "null"], format: date }
+              project: { type: [string, "null"], format: uuid }
+              priority: { type: integer, minimum: 0, maximum: 2, default: 0 }
+              note: { type: [string, "null"], format: uuid }
+    Note:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required: [title, project, body, notebook, pinned, links]
+            properties:
+              title: { type: string, minLength: 1, maxLength: 240 }
+              project: { type: [string, "null"], format: uuid }
+              body: { type: string, maxLength: 30000 }
+              notebook: { type: string, minLength: 1, maxLength: 60 }
+              pinned: { type: boolean }
+              links:
+                {
+                  type: array,
+                  maxItems: 100,
+                  items: { type: string, format: uuid },
+                }
+    Event:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required: [title, project, day, starts, ends]
+            properties:
+              title: { type: string, minLength: 1, maxLength: 240 }
+              project: { type: [string, "null"], format: uuid }
+              day: { type: string, format: date }
+              starts:
+                { type: string, pattern: "^([01][0-9]|2[0-3]):[0-5][0-9]$" }
+              ends: { type: string, pattern: "^([01][0-9]|2[0-3]):[0-5][0-9]$" }
+    Entry:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required: [title, project, day, debit, credit, cents]
+            properties:
+              title: { type: string, minLength: 1, maxLength: 240 }
+              project: { type: [string, "null"], format: uuid }
+              day: { type: string, format: date }
+              debit:
+                { enum: [Caja, Banco, Ingresos, Gastos, Pasivos, Patrimonio] }
+              credit:
+                { enum: [Caja, Banco, Ingresos, Gastos, Pasivos, Patrimonio] }
+              cents: { type: integer, minimum: 1, maximum: 2147483647 }

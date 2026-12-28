@@ -11,3 +11,8 @@ Base /api/v1. JSON y cookie sid. Origin obligatorio en POST y PUT.
 
 Tarea editable requiere title de 1 a 240 caracteres, state (inbox, todo, doing, done), project UUID o null y day YYYY-MM-DD o null. La lectura añade id y created.
 Errores HTTP en texto. 400 validación, 401 sesión, 403 origen, 404 referencia no disponible, 409 duplicado, 413 tamaño, 429 límite. GET /health fuera de la base comprueba conexión.
+## Ampliación 002
+
+GET /workspace añade notes, events y journal. Las tareas aceptan priority de 0 a 2 y note UUID nullable. PUT sustituye campos editables, incluidos los opcionales. Las omisiones restablecen sus valores predeterminados.
+
+POST /notes y PUT /notes/{id} escriben contenido y conexiones en una sola operación. POST /events y PUT /events/{id} requieren inicio anterior al fin dentro del día. POST /journal recibe centavos de USD y cuentas distintas. Los tres módulos admiten un proyecto opcional y devuelven el id guardado. Límite de cuerpo actualizado a 256 KiB. Ver [OpenAPI](openapi.yaml).
